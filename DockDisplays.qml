@@ -41,7 +41,11 @@ Item {
 
   // The screens or the setting changed: the dock falls back to a screen that is still there.
   function sync() {
-    displays.plan = DockScreens.reconcile(displays.plan, displays.mode, displays.infos())
+    const infos = displays.infos()
+    displays.plan = DockScreens.reconcile(displays.plan, displays.mode, infos)
+    // The strip of a screen that went sends no leave: the pointer that was on it is not there any more, and plugging the same output in again
+    // must not find the dock kept by it.
+    displays.edgeNear = DockScreens.onlyListed(displays.edgeNear, DockScreens.names(infos))
     displays.rearm()
   }
 
@@ -61,6 +65,14 @@ Item {
   // Whether the strip along the bottom of `name` is there: the dock is on another screen (follow), or this screen has a dock that auto-hides.
   function edgeActive(name) {
     return DockScreens.has(DockScreens.followEdges(displays.plan), name) || (displays.autohide && displays.panels[name] !== undefined)
+  }
+
+  // The span of the strip along the bottom of `name` that the dock covers (DockEdge.qml): the shelf when the dock is at rest, all of the surface
+  // while a tile is dragged; null while it is hidden or sliding, when the strip is all there is.
+  function edgeBlock(name) {
+    const panel = displays.panels[name]
+    if (!panel || panel.tuck !== 0 || !panel.visible) return null
+    return panel.dragActive ? { x: 0, width: panel.width } : { x: panel.shelfX, width: panel.shelfWidth }
   }
 
   function setFlag(map, name, on) {

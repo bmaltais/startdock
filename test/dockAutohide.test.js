@@ -70,3 +70,16 @@ test("covered: only fullscreen on the screen's workspace counts, not maximised",
 test("the hot edge is one pixel", () => {
   assert.equal(A.HOT_EDGE, 1);
 });
+
+test("the edge strip leaves the span the dock covers to the dock, and keeps the rest", () => {
+  // no dock at rest: the whole strip
+  assert.deepEqual(A.edgeSpans(1000, null), [{ x: 0, width: 1000 }, { x: 1000, width: 0 }]);
+  assert.deepEqual(A.edgeSpans(1000, { x: 300, width: 0 }), [{ x: 0, width: 1000 }, { x: 1000, width: 0 }]);
+  // the shelf in the middle: a piece each side, none over the shelf
+  assert.deepEqual(A.edgeSpans(1000, { x: 300, width: 400 }), [{ x: 0, width: 300 }, { x: 700, width: 300 }]);
+  // a drag covers all of the surface
+  assert.deepEqual(A.edgeSpans(1000, { x: 0, width: 1000 }), [{ x: 0, width: 0 }, { x: 1000, width: 0 }]);
+  // a span that sticks out of the strip is cut to it
+  assert.deepEqual(A.edgeSpans(1000, { x: -50, width: 200 }), [{ x: 0, width: 0 }, { x: 150, width: 850 }]);
+  assert.deepEqual(A.edgeSpans(1000, { x: 900, width: 400 }), [{ x: 0, width: 900 }, { x: 1000, width: 0 }]);
+});

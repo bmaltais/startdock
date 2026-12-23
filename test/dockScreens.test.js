@@ -142,3 +142,16 @@ test("describe says the mode, the screens and where the dock is", () => {
 test("the two slide times agree", () => {
   assert.equal(S.SLIDE_MS, A.SLIDE_MS);
 });
+
+test("a menu stays open only while its screen is listed (a null screen has the name \"\")", () => {
+  assert.equal(S.menuStays(["DP-1", "DP-2"], "DP-2"), true);
+  assert.equal(S.menuStays(["DP-1"], "DP-2"), false);
+  assert.equal(S.menuStays(["DP-1", "DP-2"], ""), false);
+  assert.equal(S.menuStays([], "DP-1"), false);
+});
+
+test("the strips the pointer is on are cut down to the screens that are listed", () => {
+  assert.deepEqual(S.onlyListed({ "DP-1": true, "DP-2": true }, ["DP-1"]), { "DP-1": true });
+  assert.deepEqual(S.onlyListed({ "DP-2": true }, ["DP-1"]), {});
+  assert.deepEqual(S.onlyListed({}, ["DP-1"]), {});
+});

@@ -40,6 +40,17 @@ function names(screens) {
 
 function has(list, name) { return list.indexOf(name) >= 0; }
 
+// A map of flags by screen name (the strips the pointer is on) cut down to the screens that are still there: a strip that went with its
+// screen never says the pointer left it.
+function onlyListed(flags, listed) {
+  var out = {};
+  for (var name in flags) if (flags[name] === true && has(listed, name)) out[name] = true;
+  return out;
+}
+
+// A menu opened on screen `name` ("": it has none) stays open only while that screen is among `names`.
+function menuStays(listed, name) { return name !== "" && has(listed, name); }
+
 function newState(mode, screens) {
   var main = pickMain(screens);
   return { mode: validMode(mode), names: names(screens), main: main, current: main, phase: "idle", target: "", since: 0, dwell: null, hovered: [] };
@@ -146,6 +157,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     MODES: MODES, DEFAULT_MODE: DEFAULT_MODE, DWELL_MS: DWELL_MS, ENTER_MS: ENTER_MS, SLIDE_MS: SLIDE_MS, validMode: validMode,
     pickMain: pickMain, newState: newState, reconcile: reconcile, instances: instances, slidOut: slidOut, followEdges: followEdges,
-    touch: touch, leave: leave, tick: tick, wake: wake, describe: describe, has: has,
+    touch: touch, leave: leave, tick: tick, wake: wake, describe: describe, has: has, names: names, menuStays: menuStays, onlyListed: onlyListed,
   };
 }

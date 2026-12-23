@@ -148,6 +148,7 @@ function tokens(look) {
 // Hyprland's blur of what is behind the shelf, for the layer surface (docs/SPEC.md "Blur"). The fill's alpha is 0.13 at the least and the
 // shadow's at most 0.12 (fading), so pixels under 0.06 (the shadow's tail, the antialiased corners) are left sharp and the blur follows the shelf.
 var NAMESPACE = "omarchy-startdock";
+var EDGE_NAMESPACE = "omarchy-startdock-edge";   // the edge strips (DockEdge.qml): input only, nothing drawn
 var GLASS_RULE_NAME = "startdock-glass";
 var MENU_GLASS_RULE_NAME = "startdock-menu-glass";
 var BLUR_IGNORE_ALPHA = 0.06;
@@ -165,6 +166,6 @@ function glassRule() {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     GEOM: GEOM, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
-    NAMESPACE: NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
+    NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
   };
 }

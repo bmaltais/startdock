@@ -89,7 +89,13 @@ Item {
 
   Connections {
     target: Hyprland
-    function onRawEvent() { tiles.refresh() }
+    // A window's fullscreen state is in its `lastIpcObject`, which Quickshell fetches when the window comes and not again when the state
+    // changes: ask again at the event, or a window that left fullscreen would cover the dock for good (auto-hide), and one that went
+    // fullscreen would not hide it. The answer arrives as onLastIpcObjectChanged, below.
+    function onRawEvent(event) {
+      if (event.name === "fullscreen") Hyprland.refreshToplevels()
+      tiles.refresh()
+    }
   }
 
   Connections {

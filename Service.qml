@@ -7,7 +7,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
-import QtQuick.Effects
 
 import qs.Commons as Commons
 import "DockModel.js" as DockModel
@@ -77,13 +76,31 @@ Item {
 
   Variants {
     model: Quickshell.screens
-    DockEdge {
+    PanelWindow {
+      id: strip
       required property var modelData
-      screen: modelData
-      active: displays.edgeActive(modelData.name)
-      thickness: DockAutohide.HOT_EDGE
-      onTouched: displays.edgeEntered(modelData.name)
-      onLeft: displays.edgeLeft(modelData.name)
+      screen: strip.modelData
+      visible: edge.active
+      color: "transparent"
+      implicitHeight: DockAutohide.HOT_EDGE
+      mask: edge.mask
+      WlrLayershell.namespace: DockStyle.EDGE_NAMESPACE
+      WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      exclusionMode: ExclusionMode.Ignore
+      anchors {
+        bottom: true
+        left: true
+        right: true
+      }
+      DockEdge {
+        id: edge
+        anchors.fill: parent
+        active: displays.edgeActive(strip.modelData.name)
+        block: displays.edgeBlock(strip.modelData.name)
+        onTouched: displays.edgeEntered(strip.modelData.name)
+        onUntouched: displays.edgeLeft(strip.modelData.name)
+      }
     }
   }
 
@@ -178,24 +195,41 @@ Item {
     // The dock on the screen it is on (the first one in `all` mode), and the screens' state.
     function layout(): string {
       const panel = root.primary()
-      if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), tiles: [] })
+      if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), menu: menu.report(), tiles: [] })
       const report = DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
         screen: { width: panel.width, height: panel.height }, look: root.look, engage: panel.engage,
         shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() })
       report.displays = DockScreens.describe(displays.plan)
-      report.autohide = { enabled: root.view.autohide, hidden: panel.hidden, tuck: panel.tuck }
+      report.menu = menu.report()
+      report.autohide = { enabled: root.view.autohide, hidden: panel.hidden, tuck: panel.tuck, covered: panel.covered }
       report.screen.name = panel.screen ? panel.screen.name : ""
       return JSON.stringify(report)
     }
   }
 
   // ---- the right-click menu: a surface of its own, on the screen of the dock it was opened from (DockMenuHost.qml)
-  DockMenuHost {
-    id: menu
-    tiles: dockState
-    tokens: root.tk
-    accent: Commons.Color.accent
-    onChosen: function (action, tile) { root.runAction(action, tile) }
+  PanelWindow {
+    screen: menu.screen
+    visible: menu.shown
+    color: "transparent"
+    implicitHeight: menu.screen ? menu.screen.height : 1080
+    WlrLayershell.namespace: DockStyle.MENU.namespace
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: menu.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors {
+      left: true
+      right: true
+      bottom: true
+    }
+    DockMenuHost {
+      id: menu
+      anchors.fill: parent
+      tiles: dockState
+      tokens: root.tk
+      accent: Commons.Color.accent
+      onChosen: function (action, tile) { root.runAction(action, tile) }
+    }
   }
 
   // ---- the surface
@@ -393,31 +427,9 @@ Item {
 
     onVisibleChanged: if (!panel.visible) dragger.end()
 
-    // The shelf: glass fill, rim (brighter at the bottom), a soft band inside it, a faint shadow. Hyprland blurs what is behind it
-    // (docs/SPEC.md "Blur"); the real Dock's refraction at the rim cannot be done (docs/FIDELITY.md).
-    Squircle {
-      id: shelf
-      x: panel.shelfX
-      y: panel.shelfY
-      width: panel.shelfWidth
-      height: panel.shelfHeight
-      radius: DockGeometry.shelfRadius(root.size)
-      fillColor: root.paint(root.tk.tint)
-      edgeWidth: DockStyle.GEOM.rim
-      edgeColor: root.paint(root.tk.rimTop)
-      edgeColorBottom: root.paint(root.tk.rimBottom)
-      bandWidth: Math.max(2, DockStyle.GEOM.band * root.size)
-      bandColor: root.paint(root.tk.band)
-      layer.enabled: true
-      layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: root.paint(root.tk.shadow)
-        shadowBlur: DockStyle.GEOM.shadowBlur
-        shadowVerticalOffset: DockStyle.GEOM.shadowOffset * root.size
-        blurMax: 32
-      }
-      Behavior on x { enabled: panel.dragPhase !== ""; NumberAnimation { duration: DockStyle.DRAG.slideMs; easing.type: Easing.OutCubic } }
-      Behavior on width { enabled: panel.dragPhase !== ""; NumberAnimation { duration: DockStyle.DRAG.slideMs; easing.type: Easing.OutCubic } }
+    DockShelf {
+      dock: root
+      surface: panel
     }
 
     Repeater {

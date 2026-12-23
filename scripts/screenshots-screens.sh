@@ -12,16 +12,9 @@ out=$repo/docs/screenshots
 mkdir -p "$out"
 trap '"$dev" down >/dev/null 2>&1 || true' EXIT
 
-# Runs a command in the session's own environment (its Hyprland, never the real one): stops if that is the caller's instance.
-session() {
-  (
-    real=${HYPRLAND_INSTANCE_SIGNATURE:-}
-    eval "$("$dev" env)"
-    [[ $HYPRLAND_INSTANCE_SIGNATURE != "$real" ]] || { echo "screenshots: refusing to touch the real Hyprland" >&2; exit 1; }
-    "$@"
-  )
-}
-pointer() { session hyprctl dispatch "hl.dsp.cursor.move({ x = $1, y = $2 })" >/dev/null; }
+# shellcheck source=scripts/nested.sh
+source "$repo/scripts/nested.sh"
+pointer() { hypr dispatch "hl.dsp.cursor.move({ x = $1, y = $2 })" >/dev/null; }
 crop() { magick "$out/$1.png" -crop "$2" +repage "$out/$1.png"; }
 expect() { "$dev" layout | jq -e "$1" >/dev/null || { echo "screenshots: $2" >&2; exit 1; }; }
 
@@ -33,9 +26,9 @@ jq '.disabledPlugins = ["omarchy.dock"]' "$cfg" >"$cfg.new" && mv "$cfg.new" "$c
 sleep 3
 "$dev" run foot -a foot -T probe sh -c 'ls -la --color=always /usr/lib | head -30; sleep 600' >/dev/null
 sleep 2
-session hyprctl dispatch 'hl.dsp.window.float({ action = "on", window = "title:probe" })' >/dev/null
-session hyprctl dispatch 'hl.dsp.window.resize({ x = 760, y = 330, exact = true, window = "title:probe" })' >/dev/null
-session hyprctl dispatch 'hl.dsp.window.move({ x = 260, y = 430, exact = true, window = "title:probe" })' >/dev/null
+hypr dispatch 'hl.dsp.window.float({ action = "on", window = "title:probe" })' >/dev/null
+hypr dispatch 'hl.dsp.window.resize({ x = 760, y = 330, exact = true, window = "title:probe" })' >/dev/null
+hypr dispatch 'hl.dsp.window.move({ x = 260, y = 430, exact = true, window = "title:probe" })' >/dev/null
 
 # ---- auto-hide: hidden, and shown while the pointer rests on the screen's edge
 "$dev" set '{"colorScheme": "dark", "autohide": true}' >/dev/null
@@ -52,11 +45,11 @@ pointer 1100 100
 
 # ---- two screens: a second one beside the first (the session's Hyprland makes it, 1280x800 like the first; both are placed, or Hyprland lays
 # the first out again to the right of the new one)
-session hyprctl output create headless >/dev/null
+hypr output create headless >/dev/null
 sleep 1
-name=$(session hyprctl monitors -j | jq -r '[.[] | select(.name != "WAYLAND-1")][0].name')
-session hyprctl eval "hl.monitor({ output = \"WAYLAND-1\", mode = \"1280x800@60\", position = \"0x0\", scale = 1 })" >/dev/null
-session hyprctl eval "hl.monitor({ output = \"$name\", mode = \"1280x800@60\", position = \"1280x0\", scale = 1 })" >/dev/null
+name=$(hypr monitors -j | jq -r '[.[] | select(.name != "WAYLAND-1")][0].name')
+hypr eval "hl.monitor({ output = \"WAYLAND-1\", mode = \"1280x800@60\", position = \"0x0\", scale = 1 })" >/dev/null
+hypr eval "hl.monitor({ output = \"$name\", mode = \"1280x800@60\", position = \"1280x0\", scale = 1 })" >/dev/null
 sleep 1.5
 shots() { session grim "$out/$1.png"; crop "$1" "2560x230+0+570"; echo "  $out/$1.png"; }
 expect '.displays.mode == "follow"' "not in follow mode"

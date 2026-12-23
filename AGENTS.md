@@ -9,4 +9,4 @@ A macOS-style dock for the Omarchy shell (Quickshell/QML). Behaviour: `docs/SPEC
 - The rules live in pure JS (`Dock*.js`, no Quickshell imports) with tests in `test/`; keep new rules there, not in QML.
 - `scripts/devkit` is a submodule of `bmaltais/omarchy-plugin-devkit`: fix the kit in its own repository and move the pointer; do not edit it here.
 - Every `Text` says `textFormat: Text.PlainText`. A launch is an argv list, never a shell string with a name or an id in it.
-- Screens and auto-hide: the rules are `DockScreens.js` and `DockAutohide.js` (pure, time passed in, tested with a fake clock); `scripts/multiscreen.sh check` tests them end to end on two screens (`docs/testing.md` "Several screens").
+- Screens and auto-hide: the rules are `DockScreens.js` and `DockAutohide.js` (pure, time passed in, tested with a fake clock); `scripts/multiscreen.sh check` tests them end to end on two screens (`docs/testing.md` "Several screens"); `scripts/fullscreen-check.sh` tests auto-hide against Hyprland's fullscreen in the test session; the scripts that use the session's Hyprland source `scripts/nested.sh` (every `hyprctl` names the session's instance).

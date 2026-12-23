@@ -41,9 +41,19 @@ function covered(windows, workspace) {
   return false;
 }
 
+// The part of a screen's edge strip that takes the pointer: `width` is the strip's, `block` the span the dock itself covers ({ x, width }, null
+// when the dock is not at rest there: hidden, sliding). The strip is mapped above the dock, so over that span it would take the clicks that
+// are the dock's own (the bottom pixel row belongs to the dock: docs/SPEC.md "Auto-hide"). Returns [left, right], each { x, width } (width 0: none).
+function edgeSpans(width, block) {
+  if (!block || block.width <= 0) return [{ x: 0, width: width }, { x: width, width: 0 }];
+  var from = Math.max(0, Math.min(width, block.x));
+  var to = Math.max(from, Math.min(width, block.x + block.width));
+  return [{ x: 0, width: from }, { x: to, width: width - to }];
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     SHOW_DELAY_MS: SHOW_DELAY_MS, HIDE_DELAY_MS: HIDE_DELAY_MS, SLIDE_MS: SLIDE_MS, HOT_EDGE: HOT_EDGE,
-    newState: newState, update: update, wake: wake, covered: covered,
+    newState: newState, update: update, wake: wake, covered: covered, edgeSpans: edgeSpans,
   };
 }

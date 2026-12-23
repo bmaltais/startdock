@@ -14,16 +14,9 @@ out=$repo/docs/screenshots
 mkdir -p "$out"
 trap '"$dev" down >/dev/null 2>&1 || true' EXIT
 
-# Runs hyprctl in the session's own Hyprland, never the real one: the session's environment is loaded in a subshell, and the script
-# stops if that is the same instance as the caller's.
-session_hypr() {
-  (
-    real=${HYPRLAND_INSTANCE_SIGNATURE:-}
-    eval "$("$dev" env)"
-    [[ $HYPRLAND_INSTANCE_SIGNATURE != "$real" ]] || { echo "screenshots: refusing to touch the real Hyprland" >&2; exit 1; }
-    hyprctl "$@"
-  )
-}
+# shellcheck source=scripts/nested.sh
+source "$repo/scripts/nested.sh"
+session_hypr() { hypr "$@"; }
 place() { # TITLE X Y W H
   local addr
   addr=$(session_hypr -j clients | jq -r --arg t "$1" 'first(.[] | select(.title == $t) | .address)')

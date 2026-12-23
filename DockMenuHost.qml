@@ -1,12 +1,13 @@
-// The right-click menu's surface (docs/SPEC.md "Menu"): the size of one screen, the screen of the dock it was opened from, above the windows,
-// the keyboard while open. DockMenuView.qml is its content. It closes when its tile's windows change or its screen goes away.
+// The right-click menu's state (docs/SPEC.md "Menu"): which tile and which screen, and when it closes: when its tile's windows change or its
+// screen goes away. Service.qml holds the surface (a PanelWindow the size of one screen, on `screen`, above the windows, with the keyboard
+// while open) and this fills it; DockMenuView.qml is the drawing.
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
 import "DockMenu.js" as DockMenu
+import "DockScreens.js" as DockScreens
 import "DockStyle.js" as DockStyle
 
-PanelWindow {
+Item {
   id: host
 
   // The tiles (DockState.qml), the look, and the theme's accent.
@@ -23,19 +24,11 @@ PanelWindow {
   // A row was chosen: the action (DockMenu.js) and the tile it is for.
   signal chosen(var action, var tile)
 
-  screen: host.openedOn ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
-  visible: view.shown
-  color: "transparent"
-  WlrLayershell.namespace: DockStyle.MENU.namespace
-  WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: view.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-  exclusionMode: ExclusionMode.Ignore
-  anchors {
-    left: true
-    right: true
-    bottom: true
-  }
-  implicitHeight: host.screen ? host.screen.height : 1080
+  // The screen the surface is on: where the menu was opened, else the first (null when there is none).
+  readonly property var screen: host.openedOn ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
+
+  // The menu as `layout` reports it.
+  function report() { return { shown: host.shown, screen: host.shown && host.openedOn ? host.openedOn.name : "" } }
 
   // Opened from the dock `panel` (its screen and row) on the tile at `index`, tiles of `size` px.
   function openFor(panel, index, size) {
@@ -55,13 +48,20 @@ PanelWindow {
     if (!now || DockMenu.windowSet(now) !== host.windowSet) view.close()
   }
 
+  // A screen went (or came): the menu closes when its own is no longer there. When the screen goes, openedOn goes null at once, so
+  // both handlers say the same thing; DockScreens.has is the rule (a null screen is none).
+  function checkScreen() {
+    if (!view.shown) return
+    const names = []
+    for (let i = 0; i < Quickshell.screens.length; i++) names.push(Quickshell.screens[i].name)
+    if (!DockScreens.menuStays(names, host.openedOn ? host.openedOn.name : "")) view.close()
+  }
+
+  onOpenedOnChanged: host.checkScreen()
+
   Connections {
     target: Quickshell
-    function openedOnsChanged() {
-      if (!view.shown) return
-      for (let i = 0; i < Quickshell.screens.length; i++) if (Quickshell.screens[i] === host.openedOn) return
-      view.close()
-    }
+    function onScreensChanged() { host.checkScreen() }
   }
 
   DockMenuView {

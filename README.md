@@ -38,7 +38,7 @@ The goal is the real Dock, not a lookalike: [docs/FIDELITY.md](docs/FIDELITY.md)
 - **Several screens** (`displays`): `follow` (the default, as macOS) is one dock on the main display, which slides over to the screen whose bottom edge the pointer rests on; `all` is a dock on every screen. Screens can be plugged in and out while it runs.
 - **Auto-hide** (`autohide`, off by default): the dock slides away when the pointer has left it and comes back when the pointer touches the bottom edge of the screen; a menu or a drag keeps it, a fullscreen window hides it. The delays and the slide are estimates (see [docs/FIDELITY.md](docs/FIDELITY.md)).
 
-Not yet: left and right positions (next), then the app grid, the Trash and the omalook `dock` extra (slice 3). Slice 3: the app grid, the Trash, the omalook `dock` extra. What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
+Not yet: left and right positions (next), then the app grid, the Trash and the omalook `dock` extra (slice 3). What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
 
 ## Install
 

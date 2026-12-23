@@ -35,7 +35,7 @@ wait_for() {
     sleep 0.2
   done
   echo "  FAIL  $what (not true within ${limit}s: $test)"
-  layout | jq -c '{displays, autohide}'
+  layout | jq -c '{displays, autohide, menu}'
   fails=$((fails + 1))
 }
 check() {
@@ -56,7 +56,13 @@ check() {
   wait_for "follow again" '.displays | .mode == "follow" and (.instances | length) == 1'
   "$dev" at 1900 799
   wait_for "follow: on the other screen" ".displays.current == \"$other\" and .displays.phase == \"idle\"" 5
+  # A menu open on the screen that is pulled out closes with it (it holds the keyboard exclusively while it is open: DockMenuHost.qml).
+  local tile
+  tile=$(layout | jq -c '.tiles[0] | {x: (.x + .width / 2 | floor), y: (.y + .height / 2 | floor)}')
+  "$dev" rpress "$((1280 + $(jq -r .x <<<"$tile")))" "$(jq -r .y <<<"$tile")"
+  wait_for "menu: a right click on a tile of the other screen opens it there" ".menu == { shown: true, screen: \"$other\" }"
   "$dev" unplug "$other" >/dev/null
+  wait_for "menu: its screen is pulled out, the menu closes (and with it the keyboard grab)" '.menu == { shown: false, screen: "" }'
   wait_for "hot-plug: the screen with the dock is pulled out, the dock falls back to the main display" ".displays | .current == \"$main\" and .phase == \"idle\" and (.screens | length) == 1 and .instances == [\"$main\"]"
   "$dev" plug >/dev/null
   wait_for "hot-plug: a screen plugged in gets an edge" '.displays | (.screens | length) == 2 and (.edges | length) == 1'
@@ -72,6 +78,19 @@ check() {
   sleep 1.5
   "$dev" at 640 799
   wait_for "auto-hide with all: the dock under the pointer shows" '.autohide | .hidden == false' 5
+  # The strip is above the dock: the bottom pixel row, where the dock is shown, is the dock's (a click there on a tile reaches it).
+  "$dev" seed '{"displays":"follow","autohide":true}' >/dev/null
+  "$dev" at 100 300
+  wait_for "edge: auto-hide hides the dock again" '.autohide | .hidden and .tuck > 100' 5
+  "$dev" at 640 799
+  wait_for "edge: the pointer on the bottom row shows it" '.autohide | .hidden == false and .tuck == 0' 5
+  tile=$(layout | jq -c '.tiles[0] | {x: (.x + .width / 2 | floor)}')
+  "$dev" at "$(jq -r .x <<<"$tile")" 799
+  sleep 0.6
+  "$dev" rpress "$(jq -r .x <<<"$tile")" 799
+  wait_for "edge: a right click on the bottom row, on a tile, reaches the dock (not the strip over it)" '.menu.shown == true' 4
+  "$dev" press 640 300
+  wait_for "edge: and a click elsewhere closes the menu" '.menu.shown == false' 4
   "$dev" seed '{}' >/dev/null
   echo "multiscreen check: $((fails)) failed"
   return $((fails > 0))
