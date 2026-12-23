@@ -96,3 +96,28 @@ test("at every size the magnified neighbours keep the gap between their edges an
     assert.ok(lay.scales[2] > 1.4, "the tile under the pointer grows " + T);
   }
 });
+
+test("sweeping the pointer 1 px at a time never makes a tile jump (the row used to step back a whole gap at each gap's middle)", () => {
+  for (const size of [32, 48, 64]) {
+    const k = 1.5;
+    const sl = G.restSlots([{ kind: "app" }, { kind: "app" }, { kind: "app" }, { kind: "sep" }, { kind: "app" }, { kind: "app" }, { kind: "app" }], size, 1000);
+    const gap = G.gap(size);
+    const from = sl[0].a, to = sl[sl.length - 1].a + sl[sl.length - 1].w;
+    let prev = null;
+    for (let p = from; p <= to; p++) {
+      const lay = M.layout(sl, p, size, k, gap, 1);
+      if (prev) lay.centers.forEach((c, i) => assert.ok(Math.abs(c - prev.centers[i]) <= 1.01, `size ${size}: tile ${i} moved ${c - prev.centers[i]} px at pointer ${p}`));
+      prev = lay;
+    }
+  }
+});
+
+test("a pointer in the middle of a gap stays in the middle of the spread gap", () => {
+  const size = 48, k = 1.5;
+  const sl = G.restSlots([{ kind: "app" }, { kind: "app" }, { kind: "app" }, { kind: "app" }], size, 1000);
+  const gap = G.gap(size);
+  const p = sl[1].a + sl[1].w + gap / 2;
+  const lay = M.layout(sl, p, size, k, gap, 1);
+  const gapMiddle = (lay.centers[1] + (sl[1].w * lay.scales[1]) / 2 + lay.centers[2] - (sl[2].w * lay.scales[2]) / 2) / 2;
+  assert.ok(Math.abs(gapMiddle - p) < 1e-6, `${gapMiddle} vs ${p}`);
+});

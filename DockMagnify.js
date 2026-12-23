@@ -40,14 +40,17 @@ function layout(slots, pointer, size, k, gap, engage) {
   }
   var shift = 0;
   if (pointer !== null && n && e > 0) {
+    // Inside a tile the same fraction of the spread tile stays under the pointer. Inside a gap (never scaled) the same offset into the
+    // spread gap does, and the preceding tile owns the whole gap: no jump when the pointer crosses the middle of a gap.
+    var p = Math.min(slots[n - 1].a + slots[n - 1].w, Math.max(slots[0].a, pointer));
     var at = n - 1;
     for (var m = 0; m < n; m++) {
-      if (pointer < slots[m].a + slots[m].w + gap / 2) { at = m; break; }
+      if (p < slots[m].a + slots[m].w + gap) { at = m; break; }
     }
-    var f = Math.min(1, Math.max(0, (pointer - slots[at].a) / slots[at].w));
-    var lo = slots[0].a;
-    var hi = slots[n - 1].a + slots[n - 1].w;
-    shift = Math.min(hi, Math.max(lo, pointer)) - (starts[at] + f * widths[at]);
+    var into = p - slots[at].a;
+    var anchor = into <= slots[at].w ? starts[at] + widths[at] * into / slots[at].w
+                                     : starts[at] + widths[at] + (into - slots[at].w);
+    shift = p - anchor;
   }
   var centers = [];
   for (var c = 0; c < n; c++) centers.push(starts[c] + shift + widths[c] / 2);
