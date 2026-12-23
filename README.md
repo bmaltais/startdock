@@ -53,7 +53,7 @@ For development: `git clone --recurse-submodules`, then link the checkout into `
 In this plugin's entry of `~/.config/omarchy/shell.json` (read live):
 
 ```json
-{ "id": "io.github.bmaltais.startdock", "size": 64, "magnify": 96, "bounce": true, "indicators": true, "recents": true, "colorScheme": "theme",
+{ "id": "io.github.bmaltais.startdock", "size": 48, "magnify": 72, "bounce": true, "indicators": true, "recents": true, "colorScheme": "theme",
   "pins": ["com.mitchellh.ghostty", "chromium", "org.gnome.Nautilus"] }
 ```
 

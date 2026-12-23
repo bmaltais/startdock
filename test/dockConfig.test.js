@@ -4,15 +4,15 @@ const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 64, magnify: 96, bounce: true, indicators: true, recents: true, colorScheme: "theme", pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 48, magnify: 72, bounce: true, indicators: true, recents: true, colorScheme: "theme", pins: null });
   }
 });
 
 test("size is clamped, and a bad one falls back", () => {
   assert.equal(C.effectiveView({ size: 4 }).size, C.MIN_SIZE);
   assert.equal(C.effectiveView({ size: 900 }).size, C.MAX_SIZE);
-  assert.equal(C.effectiveView({ size: "big" }).size, 64);
-  assert.equal(C.effectiveView({ size: NaN }).size, 64);
+  assert.equal(C.effectiveView({ size: "big" }).size, 48);
+  assert.equal(C.effectiveView({ size: NaN }).size, 48);
   assert.equal(C.effectiveView({ size: 48.4 }).size, 48);
 });
 
@@ -22,8 +22,8 @@ test("magnify 0 is off, one not above the size is off, a big one is capped", () 
   assert.equal(C.effectiveView({ size: 64, magnify: 50 }).magnify, 0);
   assert.equal(C.effectiveView({ magnify: 112 }).magnify, 112);
   assert.equal(C.effectiveView({ magnify: 9999 }).magnify, C.MAX_MAGNIFY);
-  assert.equal(C.effectiveView({ magnify: "x" }).magnify, 96);
-  assert.equal(C.effectiveView({ size: 40 }).magnify, 96);
+  assert.equal(C.effectiveView({ magnify: "x" }).magnify, 72);
+  assert.equal(C.effectiveView({ size: 40 }).magnify, 72);
 });
 
 test("bounce and indicators are booleans, colorScheme one of three", () => {

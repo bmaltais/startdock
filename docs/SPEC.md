@@ -8,8 +8,8 @@ The plugin's entry in the `plugins[]` array of `~/.config/omarchy/shell.json` (`
 
 | Key | Default | Meaning |
 |---|---|---|
-| `size` | 64 | Tile size in px, 16 to 128 |
-| `magnify` | 96 | Biggest tile size in px under the pointer. 0, or a value not above `size`, turns it off; at most 160 |
+| `size` | 48 | Tile size in px, 16 to 128 |
+| `magnify` | 72 | Biggest tile size in px under the pointer. 0, or a value not above `size`, turns it off; at most 160 |
 | `bounce` | true | The launch bounce |
 | `indicators` | true | The running dot |
 | `recents` | true | Up to three recently used apps that are not running, after the running apps behind a separator |

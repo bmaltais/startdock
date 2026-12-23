@@ -5,10 +5,10 @@
 // bounce, indicators, recents, colorScheme, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
 // into something unusable falls back to the default.
 
-var DEFAULT_SIZE = 64;
+var DEFAULT_SIZE = 48;
 var MIN_SIZE = 16;
 var MAX_SIZE = 128;
-var DEFAULT_MAGNIFY = 96;
+var DEFAULT_MAGNIFY = 72;
 var MAX_MAGNIFY = 160;
 var SCHEMES = ["theme", "dark", "light"];
 
