@@ -11,7 +11,7 @@ Nothing here has been done: the repository is private, no issue is filed.
 | Public GitHub repository, plugin at the root | `bmaltais/startdock`, `manifest.json` at the root (private until the owner changes it) |
 | `manifest.json` valid (`omarchy plugin validate .`) | yes: id `io.github.bmaltais.startdock`, version 0.3.0, kind `service`, `homepage` set |
 | Root README with install **and removal** instructions | yes: Install, and `omarchy plugin remove` |
-| Root licence file, external dependencies documented | `LICENSE` (MIT); README Install lists what it needs (Hyprland blur, `omarchy-menu`, `omarchy-launch-app`, `gio`, Node.js for `startdock-set`) |
+| Root licence file, external dependencies documented | `LICENSE` (MIT); README Install lists what it needs (Hyprland blur, `omarchy-launch-app`, `gio`, Node.js for `startdock-set`) |
 | A globally unique, permanent plugin id outside `omarchy.*` | `io.github.bmaltais.startdock`. Search the marketplace for it before submitting. It can never change once listed |
 | One root preview image (`preview.png`, `.jpg`, `.webp`, `.avif` or `.gif`) | `preview.png` (1600 x 900), made by `scripts/make-preview.sh` from the hero screenshots |
 | Does not overwrite user configuration without consent | it writes only its own entry's `pins` (drag, `Keep in Dock`) and `~/.local/state/omarchy/startdock/recents.json`; `bin/startdock-set` writes only when run |
@@ -20,7 +20,7 @@ The marketplace's checks are for structure and compatibility, then an Automated 
 
 ## Ready-to-use entry
 
-Category (one, exact spelling): `Desktop`. Tags (one to three): `bar`, `hyprland`, `quickshell`. Medium confidence on the category and tags: `Appearance` and the tag `launcher` are the other fair picks (the Apps tile opens Omarchy's menu). A reviewer can change them.
+Category (one, exact spelling): `Desktop`. Tags (one to three): `bar`, `hyprland`, `quickshell`. Medium confidence on the category and tags: `Appearance` and the tag `launcher` are the other fair picks (the Apps tile opens an app panel). A reviewer can change them.
 
 Issue title: `[Plugin]: StartDock`
 
@@ -45,7 +45,7 @@ dock
 
 ### Maintainer notes
 
-StartDock is a macOS 26-style Dock as a shell service plugin (QML). It runs `omarchy-launch-app` to start apps, `omarchy-menu` for the Apps tile, and `gio` for the Trash tile (`Empty Trash` asks twice; argv lists, no shell strings). Its only writes are its own entry's `pins` in shell.json (through the shell's own writer) and a recents file under `~/.local/state/omarchy/startdock/`. Tested in the devkit's nested session (`npm run check`, `scripts/smoke.sh`).
+StartDock is a macOS 26-style Dock as a shell service plugin (QML). It runs `omarchy-launch-app` to start apps (from the tiles and from its Apps panel), and `gio` for the Trash tile (`Empty Trash` asks twice; argv lists, no shell strings). Its only writes are its own entry's `pins` in shell.json (through the shell's own writer) and a recents file under `~/.local/state/omarchy/startdock/`. Tested in the devkit's nested session (`npm run check`, `scripts/smoke.sh`).
 
 ### Submission checklist
 
