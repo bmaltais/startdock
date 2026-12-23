@@ -168,7 +168,19 @@ test("layout: the pill and panel keep to the screen, on any screen, and the pane
     assert.ok(L.column * GRID.columns <= L.content);
   }
   const L = A.layout(1920, 1080, GRID);
-  assert.equal(L.icon, 69);
+  assert.equal(L.icon, 56);
   assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
-  assert.ok(Math.abs(L.panelWidth / 1920 - 0.5) < 0.02);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.4) < 0.02);
+  assert.ok(Math.abs(L.panelHeight / 1080 - 0.5) < 0.02);
+});
+
+test("layout: the text is small against the panel (header 2.8%, chips and labels 1.7% of its width) and never under its minimum", () => {
+  const L = A.layout(1920, 1080, GRID);
+  assert.ok(Math.abs(L.fieldFont / L.panelWidth - 0.028) < 0.003);
+  assert.ok(Math.abs(L.chipFont / L.panelWidth - 0.017) < 0.002);
+  assert.ok(Math.abs(L.labelFont / L.panelWidth - 0.017) < 0.002);
+  for (const [w, h] of [[640, 480], [1280, 800], [3840, 2160]]) {
+    const S = A.layout(w, h, GRID);
+    assert.ok(S.labelFont >= 11 && S.chipFont >= 11 && S.fieldFont >= GRID.minFieldFont);
+  }
 });

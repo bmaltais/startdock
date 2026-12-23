@@ -155,9 +155,9 @@ var MENU = {
 // screen's width (kept between `minIcon` and `maxIcon` px), `heightShare` the most of the screen's height the pill and panel take.
 var GRID = {
   columns: 7,
-  iconRatio: 0.036,
-  minIcon: 44,
-  maxIcon: 80,
+  iconRatio: 0.029,
+  minIcon: 36,
+  maxIcon: 64,
   heightShare: 0.9,
   panelRatio: 14,     // the panel's width; its height is panelHeight (4.5 rows), less when the screen is short
   panelHeight: 9.6,
@@ -166,15 +166,17 @@ var GRID = {
   pillWidth: 8.7,
   pillHeight: 1.36,
   pillGap: 0.2,       // the pill's bottom to the panel's top
-  fieldFont: 0.5,
+  fieldFont: 0.39,    // the text sizes are smaller than the icon's scale alone gives (owner, 2026-12-23): 2.8% / 1.7% / 1.7% of the panel's width
+  minFieldFont: 14,
   glyph: 0.5,
   chipTop: 0.3,       // the panel's top to the chips
   chipHeight: 0.5,
-  chipFont: 0.26,
+  chipFont: 0.24,
+  minFont: 11,        // the least a chip's or a label's text is, whatever the screen
   chipPad: 0.3,       // a chip's side to its text
   chipGap: 0.15,
   gridTop: 0.4,       // the chips' bottom to the first row of icons
-  labelFont: 0.22,
+  labelFont: 0.24,
   labelTop: 0.18,     // the icon's bottom to its label's box
   labelHeight: 0.3,
   rowGap: 0.36,       // the label's box to the next row's icon

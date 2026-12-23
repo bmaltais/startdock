@@ -5,6 +5,7 @@ StartDock is built in slices. Versions before 0.3.0 were never tagged or publish
 ## Unreleased
 
 - **Apps panel**: the Apps tile opens StartDock's own panel instead of Omarchy's menu: a search pill, chips for the kinds of app, a first row of the dock's apps and every installed app in a scrolling grid of seven columns, in the dock's glass and with the dock's icon plates (type to search, arrows, Return, Tab, Escape; a click off the panel closes it). `omarchy-shell io.github.bmaltais.startdock apps` toggles it.
+- **Apps panel size**: the panel is about 0.8 of its first size (40% of a 1920 px screen's width and 50% of its height; icon 2.9% of the width, 36 to 64 px) and its text is smaller still (`Applications` 2.8% of the panel's width, chips and labels 1.7%, at least 11 px).
 
 ## 0.3.0 (2026-12-23)
 
