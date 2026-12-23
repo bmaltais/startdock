@@ -47,11 +47,23 @@ test("appsScale is set and reset like the others", () => {
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
+test("appsSearchScale is set and reset like appsScale, and the two are independent", () => {
+  const { dir, file } = scratch({ id: ID, pins: ["a"] });
+  try {
+    assert.equal(run(file, "appsScale", "130", "appsSearchScale=70").code, 0);
+    assert.equal(mine(file).appsScale, 130);
+    assert.equal(mine(file).appsSearchScale, 70);
+    assert.match(run(file).out, /appsSearchScale\s+70/);
+    assert.equal(run(file, "reset", "appsSearchScale").code, 0);
+    assert.deepEqual(mine(file), { id: ID, pins: ["a"], appsScale: 130 });
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
 test("a bad value or key is refused and nothing is written", () => {
   const { dir, file } = scratch({ id: ID });
   const before = fs.readFileSync(file, "utf8");
   try {
-    for (const args of [["position", "top"], ["size", "3"], ["magnify", "999"], ["appsScale", "49"], ["appsScale", "151"], ["appsScale", "big"], ["foo", "1"], ["size"], ["size", "40", "displays", "x"]]) {
+    for (const args of [["position", "top"], ["size", "3"], ["magnify", "999"], ["appsScale", "49"], ["appsScale", "151"], ["appsScale", "big"], ["appsSearchScale", "49"], ["appsSearchScale", "151"], ["appsSearchScale", "big"], ["foo", "1"], ["size"], ["size", "40", "displays", "x"]]) {
       const r = run(file, ...args);
       assert.equal(r.code, 1, args.join(" "));
       assert.equal(fs.readFileSync(file, "utf8"), before, args.join(" "));
