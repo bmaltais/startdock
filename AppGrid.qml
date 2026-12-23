@@ -182,8 +182,8 @@ Item {
         layer.effect: MultiEffect {
           shadowEnabled: true
           shadowColor: grid.paint(grid.tokens.menuShadow)
-          shadowBlur: 0.8
-          shadowVerticalOffset: 4
+          shadowBlur: DockStyle.MENU.shadowBlur
+          shadowVerticalOffset: grid.lay.icon * grid.cfg.shadowOffset
           blurMax: 40
         }
       }
@@ -281,8 +281,8 @@ Item {
         layer.effect: MultiEffect {
           shadowEnabled: true
           shadowColor: grid.paint(grid.tokens.menuShadow)
-          shadowBlur: 0.8
-          shadowVerticalOffset: 8
+          shadowBlur: DockStyle.MENU.shadowBlur
+          shadowVerticalOffset: grid.lay.icon * grid.cfg.shadowOffset
           blurMax: 40
         }
       }

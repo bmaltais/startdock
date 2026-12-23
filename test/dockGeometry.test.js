@@ -113,6 +113,15 @@ test("the glass rule is a plain hyprctl argv that blurs this plugin's three laye
   assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("^omarchy-startdock-menu$") && argv[2].includes("^omarchy-startdock-apps$") && argv[2].includes("blur = true"));
 });
 
+test("a menu's shadow stays under the glass rule's ignore_alpha, its fill over it", () => {
+  for (const set of [S.DARK, S.LIGHT]) {
+    assert.ok(set.menuShadow[3] < S.MENU_BLUR_IGNORE_ALPHA, "the shadow is not blurred behind");
+    assert.ok(set.menuTint[3] > S.MENU_BLUR_IGNORE_ALPHA, "the panel is");
+  }
+  const argv = S.glassRule()[2];
+  assert.equal(argv.split("ignore_alpha = " + S.MENU_BLUR_IGNORE_ALPHA).length - 1, 2, "the menu's and the Apps panel's rules");
+});
+
 test("indexByKey, centresByKey and restShelf describe the row at rest", () => {
   const items = [{ kind: "app", key: "a" }, { kind: "sep", key: "s" }, { kind: "app", key: "b" }];
   assert.deepEqual(G.indexByKey(items), { a: 0, s: 1, b: 2 });

@@ -88,7 +88,7 @@ var DARK = {
   menuText: [255, 255, 255, 0.96],
   menuTextDim: [255, 255, 255, 0.5],
   menuSep: [255, 255, 255, 0.14],
-  menuShadow: [0, 0, 0, 0.5],
+  menuShadow: [0, 0, 0, 0.3],
   menuOnAccent: [255, 255, 255, 1],
   menuDanger: [255, 69, 58, 1],
   hint: [62, 64, 70, 0.62],
@@ -118,7 +118,7 @@ var LIGHT = {
   menuText: [0, 0, 0, 0.88],
   menuTextDim: [0, 0, 0, 0.45],
   menuSep: [0, 0, 0, 0.12],
-  menuShadow: [0, 0, 0, 0.3],
+  menuShadow: [0, 0, 0, 0.22],
   menuOnAccent: [255, 255, 255, 1],
   menuDanger: [255, 69, 58, 1],
   hint: [255, 255, 255, 0.66],
@@ -143,8 +143,8 @@ var MENU = {
   maxWidth: 360,
   gap: 10,            // between the tile's top and the panel
   margin: 8,          // the closest the panel gets to the screen's edge
-  shadowBlur: 0.8,
-  shadowOffset: 8,
+  shadowBlur: 0.8,    // large and soft: the shadow is a faint wash, not a band (macOS: blur about 0.25 of the panel's width, black 0.2 to 0.3)
+  shadowOffset: 4,
   submenuOverlap: 3,
   namespace: "omarchy-startdock-menu",
 };
@@ -191,6 +191,7 @@ var GRID = {
   barOpacity: 0.6,
   outline: 1.3,       // the selection's outline: a square around the icon (a multiple of it), and its corner
   outlineRadius: 0.12,
+  shadowOffset: 0.2,  // the shadow's drop, of an icon's side (the panel's and the pill's); the blur and the colour are the menu's
   fadeMs: 160,
   openScale: 0.96,
   namespace: "omarchy-startdock-apps",
@@ -225,20 +226,24 @@ var GRID_GLASS_RULE_NAME = "startdock-apps-glass";
 var GLASS_RULE_NAME = "startdock-glass";
 var MENU_GLASS_RULE_NAME = "startdock-menu-glass";
 var BLUR_IGNORE_ALPHA = 0.06;
+// The menu's and the Apps panel's surfaces carry a shadow of up to 0.3 around a panel of at least 0.7: under this the pixels are not blurred, so the
+// shadow stays a shadow. At 0.06 Hyprland blurred the backdrop wherever the shadow passed it, a smeared band with a hard outer edge.
+var MENU_BLUR_IGNORE_ALPHA = 0.5;
 
 // The argv that adds the layer rules: one for the shelf's surface and one each, with their own name and namespace, for the menu's and the Apps panel's. Named, so
 // running it again replaces them; a `hyprctl reload` drops them, so it is run again then. (The menu's tint is at least 0.7 opaque.)
 function glassRule() {
-  function rule(name, namespace) {
+  function rule(name, namespace, ignoreAlpha) {
     return "hl.layer_rule({ name = \"" + name + "\", match = { namespace = \"^" + namespace + "$\" }, blur = true, ignore_alpha = "
-      + BLUR_IGNORE_ALPHA + ", no_anim = true, animation = \"none\" })";
+      + ignoreAlpha + ", no_anim = true, animation = \"none\" })";
   }
-  return ["hyprctl", "eval", rule(GLASS_RULE_NAME, NAMESPACE) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace) + "\n" + rule(GRID_GLASS_RULE_NAME, GRID.namespace)];
+  return ["hyprctl", "eval", rule(GLASS_RULE_NAME, NAMESPACE, BLUR_IGNORE_ALPHA) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace, MENU_BLUR_IGNORE_ALPHA) + "\n"
+    + rule(GRID_GLASS_RULE_NAME, GRID.namespace, MENU_BLUR_IGNORE_ALPHA)];
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     GEOM: GEOM, GLYPH: GLYPH, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, GRID: GRID, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
-    NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, GRID_GLASS_RULE_NAME: GRID_GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
+    NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, GRID_GLASS_RULE_NAME: GRID_GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, MENU_BLUR_IGNORE_ALPHA: MENU_BLUR_IGNORE_ALPHA, glassRule: glassRule,
   };
 }
