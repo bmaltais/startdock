@@ -63,6 +63,7 @@ Everything is optional. The settings live in this plugin's entry of `~/.config/o
 | `autohide` | `true`, `false` | `false` | Slide away when the pointer leaves; come back when it touches the screen's edge. |
 | `apps` | `true`, `false` | `true` | The Apps tile. |
 | `trash` | `true`, `false` | `true` | The Trash tile. |
+| `appsScale` | 50 to 150 | `100` | The Apps panel's size in percent of its default (about a third of the screen's width: 45 px icons at 1920 px). The icon stays between 24 and 64 px; the text never goes under 14 px (header) and 12 px (chips, labels). |
 | `pins` | a list of desktop ids | the first installed terminal, browser and file manager | The pinned apps, in order. Dragging and `Keep in Dock` write it. |
 
 A bad value falls back to its default. The recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`.
@@ -75,6 +76,7 @@ startdock-set position left             # bottom | left | right
 startdock-set displays all size 40      # several at once (KEY VALUE or KEY=VALUE)
 startdock-set autohide on
 startdock-set trash off apps off
+startdock-set appsScale 80              # a smaller Apps panel (50-150, 100 is the default)
 startdock-set reset position            # back to the default (no key: every setting)
 ```
 

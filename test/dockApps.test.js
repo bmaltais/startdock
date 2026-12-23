@@ -161,26 +161,45 @@ test("edited: a printable character is added, Backspace removes one, anything el
 
 test("layout: the pill and panel keep to the screen, on any screen, and the panel is about 14 icons wide", () => {
   for (const [w, h] of [[1280, 800], [1920, 1080], [3840, 2160], [640, 480]]) {
-    const L = A.layout(w, h, GRID);
-    assert.ok(L.icon >= GRID.minIcon && L.icon <= GRID.maxIcon);
-    assert.ok(L.panelWidth <= w);
-    assert.ok(L.pillHeight + L.pillGap + L.panelHeight <= Math.round(h * GRID.heightShare));
-    assert.ok(L.column * GRID.columns <= L.content);
+    for (const scale of [undefined, 50, 100, 150]) {
+      const L = A.layout(w, h, GRID, scale);
+      assert.ok(L.icon >= GRID.minIcon && L.icon <= GRID.maxIcon);
+      assert.ok(L.panelWidth <= w);
+      assert.ok(L.pillHeight + L.pillGap + L.panelHeight <= Math.round(h * GRID.heightShare));
+      assert.ok(L.column * GRID.columns <= L.content);
+    }
   }
   const L = A.layout(1920, 1080, GRID);
-  assert.equal(L.icon, 56);
+  assert.equal(L.icon, 45);
   assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
-  assert.ok(Math.abs(L.panelWidth / 1920 - 0.4) < 0.02);
-  assert.ok(Math.abs(L.panelHeight / 1080 - 0.5) < 0.02);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.33) < 0.01);
+  assert.ok(Math.abs(L.panelHeight / 1080 - 0.4) < 0.02);
+  assert.equal(A.layout(1280, 800, GRID).icon, 30);
 });
 
-test("layout: the text is small against the panel (header 2.8%, chips and labels 1.7% of its width) and never under its minimum", () => {
+test("layout: appsScale multiplies the icon (and so the panel) before the clamp; a missing or bad one is 100", () => {
+  const base = A.layout(1920, 1080, GRID);
+  assert.deepEqual(A.layout(1920, 1080, GRID, 100), base);
+  for (const bad of [null, "x", NaN, 0, -5]) assert.deepEqual(A.layout(1920, 1080, GRID, bad), base);
+  assert.equal(A.layout(1920, 1080, GRID, 80).icon, 36);
+  assert.equal(A.layout(1920, 1080, GRID, 130).icon, 59);
+  assert.equal(A.layout(1920, 1080, GRID, 150).icon, GRID.maxIcon);
+  assert.equal(A.layout(1920, 1080, GRID, 50).icon, GRID.minIcon);
+  assert.ok(A.layout(1920, 1080, GRID, 130).panelWidth > base.panelWidth);
+  assert.ok(A.layout(1920, 1080, GRID, 80).panelWidth < base.panelWidth);
+});
+
+test("layout: the text follows the icon but never goes under its minimum (header 2.8% of the panel's width by default)", () => {
   const L = A.layout(1920, 1080, GRID);
   assert.ok(Math.abs(L.fieldFont / L.panelWidth - 0.028) < 0.003);
-  assert.ok(Math.abs(L.chipFont / L.panelWidth - 0.017) < 0.002);
-  assert.ok(Math.abs(L.labelFont / L.panelWidth - 0.017) < 0.002);
+  assert.ok(L.chipFont >= GRID.minFont && L.labelFont >= GRID.minFont);
+  assert.ok(L.labelFont >= 12 && L.labelFont <= 13);
+  const big = A.layout(1920, 1080, GRID, 130);
+  assert.ok(big.labelFont > L.labelFont && big.fieldFont > L.fieldFont);
   for (const [w, h] of [[640, 480], [1280, 800], [3840, 2160]]) {
-    const S = A.layout(w, h, GRID);
-    assert.ok(S.labelFont >= 11 && S.chipFont >= 11 && S.fieldFont >= GRID.minFieldFont);
+    for (const scale of [50, 100, 150]) {
+      const S = A.layout(w, h, GRID, scale);
+      assert.ok(S.labelFont >= GRID.minFont && S.chipFont >= GRID.minFont && S.fieldFont >= GRID.minFieldFont);
+    }
   }
 });

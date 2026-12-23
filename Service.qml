@@ -328,6 +328,7 @@ Item {
       anchors.fill: parent
       entries: DesktopEntries.applications.values
       suggested: root.suggestedIds
+      appsScale: root.view.appsScale
       tokens: root.tk
       resolver: icons
       onLaunched: function (entry) { root.launchEntry(entry) }

@@ -146,9 +146,11 @@ function navigate(m, selected, direction) {
 }
 
 // Where everything sits for a screen of `width` x `height` px (`G` is DockStyle.GRID). `icon` (the tile's side) is a share of the screen's width,
-// kept between `G.minIcon` and `G.maxIcon`; the panel and every other measure is a ratio of it, so the panel keeps the proportions of the real one.
-function layout(width, height, G) {
-  var icon = Math.max(G.minIcon, Math.min(G.maxIcon, Math.round(width * G.iconRatio)));
+// times `scale` (the `appsScale` setting, percent, 100 when missing), kept between `G.minIcon` and `G.maxIcon`; the panel and every other measure is a
+// ratio of it, so the panel keeps the proportions of the real one. The text sizes follow the icon but never go under their minimums.
+function layout(width, height, G, scale) {
+  var percent = typeof scale === "number" && isFinite(scale) && scale > 0 ? scale : 100;
+  var icon = Math.max(G.minIcon, Math.min(G.maxIcon, Math.round(width * G.iconRatio * percent / 100)));
   function px(ratio) { return Math.round(icon * ratio); }
   var pad = px(G.pad);
   var panelWidth = Math.min(width, px(G.panelRatio));

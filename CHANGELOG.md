@@ -6,6 +6,8 @@ StartDock is built in slices. Versions before 0.3.0 were never tagged or publish
 
 - **Apps panel**: the Apps tile opens StartDock's own panel instead of Omarchy's menu: a search pill, chips for the kinds of app, a first row of the dock's apps and every installed app in a scrolling grid of seven columns, in the dock's glass and with the dock's icon plates (type to search, arrows, Return, Tab, Escape; a click off the panel closes it). `omarchy-shell io.github.bmaltais.startdock apps` toggles it.
 - **Apps panel size**: the panel is about 0.8 of its first size (40% of a 1920 px screen's width and 50% of its height; icon 2.9% of the width, 36 to 64 px) and its text is smaller still (`Applications` 2.8% of the panel's width, chips and labels 1.7%, at least 11 px).
+- **Apps panel size, again**: a further 0.8 (33% of a 1920 px screen's width and 40% of its height: icon 2.35% of the width, about 45 px, 24 to 64 px). The text follows the icon but never goes under 14 px (`Applications`) and 12 px (chips, labels), so on a small panel it is relatively larger.
+- **`appsScale`** (50 to 150, percent, default 100): the Apps panel's size against that default (`startdock-set appsScale 80`, `startdock-set reset appsScale`). It multiplies the icon before the 24 to 64 px limits; the text minimums stay.
 
 ## 0.3.0 (2026-12-23)
 
