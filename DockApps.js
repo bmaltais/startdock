@@ -158,9 +158,9 @@ function layout(width, height, G) {
   var maxHeight = Math.round(height * G.heightShare);
   return {
     icon: icon, pad: pad, radius: px(G.radius), panelWidth: panelWidth, panelHeight: Math.min(px(G.panelHeight), maxHeight - pill - gap),
-    pillWidth: px(G.pillWidth), pillHeight: pill, pillGap: gap, content: content, column: Math.floor(content / G.columns), fieldFont: px(G.fieldFont), glyph: px(G.glyph),
-    chipTop: px(G.chipTop), chipHeight: px(G.chipHeight), chipFont: px(G.chipFont), chipPad: px(G.chipPad), chipGap: px(G.chipGap), gridTop: px(G.gridTop),
-    labelFont: px(G.labelFont), labelTop: px(G.labelTop), labelHeight: px(G.labelHeight), rowGap: px(G.rowGap), leadBottom: px(G.leadBottom),
+    pillWidth: px(G.pillWidth), pillHeight: pill, pillGap: gap, content: content, column: Math.floor(content / G.columns), fieldFont: Math.max(G.minFieldFont, px(G.fieldFont)), glyph: px(G.glyph),
+    chipTop: px(G.chipTop), chipHeight: px(G.chipHeight), chipFont: Math.max(G.minFont, px(G.chipFont)), chipPad: px(G.chipPad), chipGap: px(G.chipGap), gridTop: px(G.gridTop),
+    labelFont: Math.max(G.minFont, px(G.labelFont)), labelTop: px(G.labelTop), labelHeight: px(G.labelHeight), rowGap: px(G.rowGap), leadBottom: px(G.leadBottom),
     restTop: px(G.restTop), bottom: px(G.bottom), outline: px(G.outline), outlineRadius: px(G.outlineRadius),
   };
 }
