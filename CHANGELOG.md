@@ -2,6 +2,10 @@
 
 StartDock is built in slices. Versions before 0.3.0 were never tagged or published; they are listed so the history reads in order.
 
+## Unreleased
+
+- **Apps panel**: the Apps tile opens StartDock's own panel instead of Omarchy's menu: a search pill, chips for the kinds of app, a first row of the dock's apps and every installed app in a scrolling grid of seven columns, in the dock's glass and with the dock's icon plates (type to search, arrows, Return, Tab, Escape; a click off the panel closes it). `omarchy-shell io.github.bmaltais.startdock apps` toggles it.
+
 ## 0.3.0 (2026-12-23)
 
 - **Apps and Trash tiles** (`apps`, `trash`, both on by default): an Apps tile first (opens Omarchy's menu) and a Trash tile last, empty or full as the XDG trash is, with `Open` and `Empty Trash` (it asks a second time before it erases).

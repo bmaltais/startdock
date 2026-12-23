@@ -82,7 +82,7 @@ Item {
         hit.dragControl.drop()
         return
       }
-      if (pressed >= 0 && tileAtPointer(mouse) === pressed) hit.dock.activate(hit.tiles.items[pressed])
+      if (pressed >= 0 && tileAtPointer(mouse) === pressed) hit.dock.activate(hit.tiles.items[pressed], hit.surface.screen)
     }
     onCanceled: {
       hit.surface.pressIndex = -1

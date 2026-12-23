@@ -29,11 +29,11 @@ omarchy-shell shell setPluginEnabled omarchy.dock false                  # Omarc
 omarchy-shell shell setPluginEnabled io.github.bmaltais.startbar false   # StartBar's taskbar, if you use it
 ```
 
-Remove it with `omarchy plugin remove io.github.bmaltais.startdock`, and turn Omarchy's dock back on. It needs only what Omarchy ships: Hyprland with blur on (the shelf is see-through), `omarchy-menu` and `omarchy-launch-app` (the Apps tile, launching), `gio` from GLib (the Trash tile) and, for the optional `bin/startdock-set`, Node.js.
+Remove it with `omarchy plugin remove io.github.bmaltais.startdock`, and turn Omarchy's dock back on. It needs only what Omarchy ships: Hyprland with blur on (the shelf is see-through), `omarchy-launch-app` (launching), `gio` from GLib (the Trash tile) and, for the optional `bin/startdock-set`, Node.js.
 
 ## What you get
 
-- **Tiles**: an Apps tile first (a click opens Omarchy's menu, where typing finds any app), your pinned apps, the other running apps after a separator, up to three recent apps, and a Trash last (empty or full as the XDG trash is; a click opens it in the file manager; right click: `Open` and `Empty Trash`, which asks a second time before it erases).
+- **Tiles**: an Apps tile first (a click opens a panel of every installed app: type to search, arrows and Return to launch, chips to filter by kind, as macOS 27's Apps view), your pinned apps, the other running apps after a separator, up to three recent apps, and a Trash last (empty or full as the XDG trash is; a click opens it in the file manager; right click: `Open` and `Empty Trash`, which asks a second time before it erases).
 - **Running dot** under an app with windows, dimmed while all of them are minimised or on another workspace. A click launches an app with no window, or focuses one that has.
 - **Magnification** by a cosine of the distance to the pointer, a **launch bounce** until the window appears, a **hover label**.
 - **Right click** on a tile: its windows, `Options` > `Keep in Dock`, `Hide`, `Quit` (closes the windows, never kills). **Drag** a tile to reorder; drag a pinned tile well off the shelf and let go to unpin it.
@@ -84,7 +84,7 @@ The aim is the real Dock, measured, not a lookalike. [docs/FIDELITY.md](docs/FID
 
 - **Measured, matching or close**: the shelf's proportions (height, gaps, corner, separator, dot), the plate under icons that do not fill their tile, the hover chip, the separators, up to three recent apps, auto-hide and several-screen behaviour (the delays and the slide are estimates: Apple gives none).
 - **Not possible on Hyprland**: Liquid Glass's refraction and edge lensing. Hyprland blurs and tints what is behind a surface; it cannot bend it. The shelf is blurred glass, not a lens.
-- **Left out**: Open at Login, Show in Finder and Show All Windows (no Wayland counterpart in a dock), folders and files next to the Trash, and an app grid of its own (the Apps tile opens Omarchy's menu).
+- **Left out**: Open at Login, Show in Finder and Show All Windows (no Wayland counterpart in a dock), folders and files next to the Trash, and, in the Apps panel, dragging an app out to the dock, uninstalling, macOS 26's in-panel header and Apple's own categories.
 - **Estimates, not measurements**: the Apps and Trash glyphs, the dark look's label, the dot, label and menu of the side positions. The reference captures behind the measurements are third-party and are not in this repository.
 
 ## With other docks and bars

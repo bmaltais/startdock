@@ -180,7 +180,12 @@ Item {
     if (!item.pinned && item.appId && root.view.recents) store.saveRecents(DockRecents.note(root.recents, item.appId))
   }
 
-  function activate(item) {
+  // A click on a tile; `screen` is the screen of the dock it was on (where the Apps panel opens).
+  function activate(item, screen) {
+    if (DockSystem.opensApps(item)) {
+      appsPanel.toggle(screen)
+      return
+    }
     if (item.kind === "system") {
       const system = DockSystem.clickArgv(item, root.trashDir())
       if (system) Quickshell.execDetached(system)
@@ -214,6 +219,18 @@ Item {
     if (argv) Quickshell.execDetached(argv)
   }
 
+  // What the Apps panel launches (AppGrid.qml): the same launcher as a tile's click, and the app's own tile, when it has one, hops.
+  function launchEntry(entry) {
+    var argv = DockHyprland.launchApp(entry)
+    if (!argv) return
+    Quickshell.execDetached(argv)
+    var tile = dockState.items.find(function (item) { return item.kind === "app" && item.appId === entry.id })
+    if (tile) root.startBounce(tile.key)
+  }
+
+  // The apps the dock shows, in its order (pinned, running, recent): the panel's Suggestions.
+  readonly property var suggestedIds: dockState.items.filter(function (item) { return item.kind === "app" && !!item.appId }).map(function (item) { return item.appId })
+
   function trashDir() { return DockSystem.trashFilesDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME")) }
 
   // Keep in Dock: a pinned app is let go (it stays as a running tile while it runs), any other is pinned at the end of the pins.
@@ -231,15 +248,19 @@ Item {
   // `omarchy-shell io.github.bmaltais.startdock layout` (the devkit's `dev layout`): where the shelf and tiles are.
   IpcHandler {
     target: "io.github.bmaltais.startdock"
+    // Opens or closes the Apps panel, on the screen of the dock (the first one in `all` mode).
+    function apps(): void { appsPanel.toggle(root.primary() ? root.primary().screen : null) }
+
     // The dock on the screen it is on (the first one in `all` mode), and the screens' state.
     function layout(): string {
       const panel = root.primary()
-      if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), menu: menu.report(), tiles: [] })
+      if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), menu: menu.report(), apps: appsPanel.report(), tiles: [] })
       const report = DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
         screen: { width: panel.width, height: panel.height }, position: panel.position, look: root.look, engage: panel.engage,
         shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() })
       report.displays = DockScreens.describe(displays.plan)
       report.menu = menu.report()
+      report.apps = appsPanel.report()
       report.autohide = { enabled: root.view.autohide, hidden: panel.hidden, tuck: panel.tuck, covered: panel.covered }
       report.screen.name = panel.screen ? panel.screen.name : ""
       report.reserved = panel.reserved
@@ -269,6 +290,32 @@ Item {
       tokens: root.tk
       accent: Commons.Color.accent
       onChosen: function (action, tile) { root.runAction(action, tile) }
+    }
+  }
+
+  // ---- the Apps panel: a surface of its own, on the screen of the dock whose Apps tile was clicked (AppGrid.qml)
+  PanelWindow {
+    screen: appsPanel.screen ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
+    visible: appsPanel.present
+    color: "transparent"
+    WlrLayershell.namespace: DockStyle.GRID.namespace
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: appsPanel.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors {
+      top: true
+      bottom: true
+      left: true
+      right: true
+    }
+    AppGrid {
+      id: appsPanel
+      anchors.fill: parent
+      entries: DesktopEntries.applications.values
+      suggested: root.suggestedIds
+      tokens: root.tk
+      resolver: icons
+      onLaunched: function (entry) { root.launchEntry(entry) }
     }
   }
 

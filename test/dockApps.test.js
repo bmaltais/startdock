@@ -1,0 +1,138 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+require("./qmlimport.js");
+const A = require("../DockApps.js");
+const { GRID } = require("../DockStyle.js");
+
+const app = (id, name, extra) => Object.assign({ id, name, categories: [], keywords: [], genericName: "", noDisplay: false }, extra);
+const entries = [
+  app("firefox", "Firefox", { genericName: "Web Browser", categories: ["Network", "WebBrowser"], keywords: ["internet"] }),
+  app("foot", "foot", { categories: ["System", "TerminalEmulator"] }),
+  app("code", "Code", { categories: ["Utility", "TextEditor", "Development"] }),
+  app("hidden", "Hidden", { noDisplay: true }),
+  app("", "", {}),
+  app("gimp", "GIMP", { categories: ["Graphics"] }),
+  app("misc", "Zed Misc", {}),
+  app("firefox", "Firefox again", {}),
+];
+
+test("search lists shown apps only, each id once, by name when there is no query", () => {
+  assert.deepEqual(A.search(entries, "").map((e) => e.id), ["firefox", "foot", "gimp", "code", "misc"].sort((a, b) => {
+    const n = (id) => entries.find((e) => e.id === id).name.toLowerCase();
+    return n(a) < n(b) ? -1 : 1;
+  }));
+});
+
+test("search ranks a name that starts with the query first, then a word of the name, then other fields", () => {
+  const rows = [app("a", "Big Foot"), app("b", "Footage"), app("c", "Other", { keywords: ["foot"] }), app("d", "Afoot")];
+  assert.deepEqual(A.search(rows, "foot").map((e) => e.id), ["b", "a", "d", "c"]);
+  assert.deepEqual(A.search(rows, "zzz"), []);
+});
+
+test("every word of the query must match, in any field", () => {
+  assert.deepEqual(A.search(entries, "web fire").map((e) => e.id), ["firefox"]);
+  assert.deepEqual(A.search(entries, "internet").map((e) => e.id), ["firefox"]);
+  assert.deepEqual(A.search(entries, "web zzz"), []);
+});
+
+test("an app goes under the first section in the panel's order that has one of its categories", () => {
+  assert.equal(A.sectionOf(entries[2]), "Development");
+  assert.equal(A.sectionOf(entries[1]), "System");
+  assert.equal(A.sectionOf(entries[0]), "Network");
+  assert.equal(A.sectionOf(entries[6]), "Other");
+  assert.equal(A.sectionOf(null), "Other");
+});
+
+const many = Array.from({ length: 12 }, (_, i) => app("a" + i, "App " + String(i).padStart(2, "0"), { categories: ["Utility"] }));
+
+test("the model: the dock's apps first (installed ones only, in the dock's order, one row at most), then every app by name", () => {
+  const m = A.model(entries, ["foot", "nope", "firefox", "foot"], "", "", 5);
+  assert.deepEqual(m.lead.map((e) => e.id), ["foot", "firefox"]);
+  assert.deepEqual(m.rest.map((e) => e.id), A.search(entries, "").map((e) => e.id));
+  assert.equal(m.flat.length, m.lead.length + m.rest.length);
+  assert.equal(A.model(many, many.map((e) => e.id), "", "", 5).lead.length, 5);
+  assert.equal(A.model(entries, [], "", "", 5).lead.length, 0);
+});
+
+test("the chips are the kinds that have an app, in the panel's order; a chip on lists only that kind, with no first row", () => {
+  const m = A.model(entries, ["foot"], "", "", 5);
+  assert.deepEqual(m.chips.map((c) => c.title), ["Developer Tools", "Graphics & Design", "Internet", "System", "Other"]);
+  const on = A.model(entries, ["foot"], "System", "", 5);
+  assert.deepEqual(on.lead, []);
+  assert.deepEqual(on.rest.map((e) => e.id), ["foot"]);
+  assert.deepEqual(A.model(entries, [], "Game", "", 5).flat, []);
+});
+
+test("a query lists every match in one grid, whatever chip is on, and has no first row", () => {
+  const m = A.model(entries, ["foot"], "System", "f", 5);
+  assert.deepEqual(m.lead, []);
+  assert.deepEqual(m.flat.map((e) => e.id), ["firefox", "foot"]);
+});
+
+test("nextChip (Tab) goes through the chips, then to none, then round again", () => {
+  const chips = [{ key: "a" }, { key: "b" }];
+  assert.equal(A.nextChip(chips, ""), "a");
+  assert.equal(A.nextChip(chips, "a"), "b");
+  assert.equal(A.nextChip(chips, "b"), "");
+  assert.equal(A.nextChip(chips, "gone"), "");
+  assert.equal(A.nextChip([], ""), "");
+});
+
+test("positions: the first row is row 0 and the rest starts below it; without a first row the rest starts at row 0", () => {
+  const m = A.model(many, ["a3", "a4"], "", "", 5);
+  assert.deepEqual(m.positions[0], { row: 0, col: 0 });
+  assert.deepEqual(m.positions[1], { row: 0, col: 1 });
+  assert.deepEqual(m.positions[2], { row: 1, col: 0 });
+  assert.deepEqual(m.positions[2 + 11], { row: 3, col: 1 });
+  assert.deepEqual(A.model(many, [], "", "", 5).positions[7], { row: 1, col: 2 });
+});
+
+test("navigate: nothing selected selects the first; left and right step; home and end jump", () => {
+  const m = A.model(many, [], "", "", 5);
+  assert.equal(A.navigate(m, -1, "down"), 0);
+  assert.equal(A.navigate(m, 0, "left"), 0);
+  assert.equal(A.navigate(m, 4, "right"), 5);
+  assert.equal(A.navigate(m, 11, "right"), 11);
+  assert.equal(A.navigate(m, 3, "end"), 11);
+  assert.equal(A.navigate(m, 3, "home"), 0);
+  assert.equal(A.navigate({ flat: [], positions: [] }, 0, "down"), -1);
+});
+
+test("navigate: up and down keep the column, land on a short row's last app, and stay at the ends", () => {
+  const m = A.model(many, [], "", "", 5);
+  assert.equal(A.navigate(m, 2, "down"), 7);
+  assert.equal(A.navigate(m, 7, "down"), 11);
+  assert.equal(A.navigate(m, 11, "up"), 6);
+  assert.equal(A.navigate(m, 3, "up"), 3);
+  assert.equal(A.navigate(m, 11, "down"), 11);
+});
+
+test("navigate goes from the first row (the dock's apps) into the rest, in the same column", () => {
+  const m = A.model(many, ["a0", "a1", "a2"], "", "", 5);
+  assert.equal(A.navigate(m, 1, "down"), 3 + 1);
+  assert.equal(A.navigate(m, 3 + 1, "up"), 1);
+  assert.equal(A.navigate(m, 2, "right"), 3);
+});
+
+test("edited: a printable character is added, Backspace removes one, anything else is not an edit", () => {
+  assert.equal(A.edited("fo", "", "o"), "foo");
+  assert.equal(A.edited("fo", "Backspace", ""), "f");
+  assert.equal(A.edited("", "Backspace", ""), "");
+  assert.equal(A.edited("fo", "", ""), null);
+  assert.equal(A.edited("fo", "", "\u001b"), null);
+  assert.equal(A.edited("fo", "", "ab"), null);
+});
+
+test("layout: the pill and panel keep to the screen, on any screen, and the panel is about 14 icons wide", () => {
+  for (const [w, h] of [[1280, 800], [1920, 1080], [3840, 2160], [640, 480]]) {
+    const L = A.layout(w, h, GRID);
+    assert.ok(L.icon >= GRID.minIcon && L.icon <= GRID.maxIcon);
+    assert.ok(L.panelWidth <= w);
+    assert.ok(L.pillHeight + L.pillGap + L.panelHeight <= Math.round(h * GRID.heightShare));
+    assert.ok(L.column * GRID.columns <= L.content);
+  }
+  const L = A.layout(1920, 1080, GRID);
+  assert.equal(L.icon, 69);
+  assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.5) < 0.02);
+});

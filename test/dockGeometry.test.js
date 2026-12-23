@@ -107,10 +107,10 @@ test("lookFor follows the setting, else the theme's background", () => {
   assert.equal(S.lookFor("theme", undefined), "dark");
 });
 
-test("the glass rule is a plain hyprctl argv that blurs this plugin's two layers only", () => {
+test("the glass rule is a plain hyprctl argv that blurs this plugin's three layers only", () => {
   const argv = S.glassRule();
   assert.deepEqual(argv.slice(0, 2), ["hyprctl", "eval"]);
-  assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("^omarchy-startdock-menu$") && argv[2].includes("blur = true"));
+  assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("^omarchy-startdock-menu$") && argv[2].includes("^omarchy-startdock-apps$") && argv[2].includes("blur = true"));
 });
 
 test("indexByKey, centresByKey and restShelf describe the row at rest", () => {

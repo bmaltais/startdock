@@ -149,6 +149,45 @@ var MENU = {
   namespace: "omarchy-startdock-menu",
 };
 
+// The Apps panel (docs/SPEC.md "Apps panel", docs/FIDELITY.md "Apps panel"): a floating panel of the menu's glass (the `menu*` tokens), centred on the
+// screen, with the search field in a pill of its own above it (macOS 27's Apps view). Every length but the first four is a multiple of the icon's
+// side, read from captures of macOS 26 and 27 (docs/FIDELITY.md); DockApps.layout turns them into pixels. `iconRatio` is the icon's share of the
+// screen's width (kept between `minIcon` and `maxIcon` px), `heightShare` the most of the screen's height the pill and panel take.
+var GRID = {
+  columns: 7,
+  iconRatio: 0.036,
+  minIcon: 44,
+  maxIcon: 80,
+  heightShare: 0.9,
+  panelRatio: 14,     // the panel's width; its height is panelHeight (4.5 rows), less when the screen is short
+  panelHeight: 9.6,
+  radius: 0.85,
+  pad: 0.4,           // the panel's side to its content
+  pillWidth: 8.7,
+  pillHeight: 1.36,
+  pillGap: 0.2,       // the pill's bottom to the panel's top
+  fieldFont: 0.5,
+  glyph: 0.5,
+  chipTop: 0.3,       // the panel's top to the chips
+  chipHeight: 0.5,
+  chipFont: 0.26,
+  chipPad: 0.3,       // a chip's side to its text
+  chipGap: 0.15,
+  gridTop: 0.4,       // the chips' bottom to the first row of icons
+  labelFont: 0.22,
+  labelTop: 0.18,     // the icon's bottom to its label's box
+  labelHeight: 0.3,
+  rowGap: 0.36,       // the label's box to the next row's icon
+  leadBottom: 0.2,    // the first row's (the dock's apps) label box to the hairline under it
+  restTop: 0.34,      // that hairline to the first row of every app
+  bottom: 0.4,        // the last label's box to the panel's bottom
+  outline: 1.3,       // the selection's outline: a square around the icon (a multiple of it), and its corner
+  outlineRadius: 0.12,
+  fadeMs: 160,
+  openScale: 0.96,
+  namespace: "omarchy-startdock-apps",
+};
+
 // Dragging a tile: how the others slide, how the drop settles, the hint chip over a tile taken off the dock, the poof that stands in for
 // the real Dock's cloud.
 var DRAG = { slideMs: 200, overshoot: 0.8, settleMs: 200, poofMs: 250, poofScale: 1.3, hintGap: 10 };
@@ -174,23 +213,24 @@ function tokens(look) {
 // shadow's at most 0.12 (fading), so pixels under 0.06 (the shadow's tail, the antialiased corners) are left sharp and the blur follows the shelf.
 var NAMESPACE = "omarchy-startdock";
 var EDGE_NAMESPACE = "omarchy-startdock-edge";   // the edge strips (DockEdge.qml): input only, nothing drawn
+var GRID_GLASS_RULE_NAME = "startdock-apps-glass";
 var GLASS_RULE_NAME = "startdock-glass";
 var MENU_GLASS_RULE_NAME = "startdock-menu-glass";
 var BLUR_IGNORE_ALPHA = 0.06;
 
-// The argv that adds the layer rules: one for the shelf's surface and one, with its own name and namespace, for the menu's. Named, so
+// The argv that adds the layer rules: one for the shelf's surface and one each, with their own name and namespace, for the menu's and the Apps panel's. Named, so
 // running it again replaces them; a `hyprctl reload` drops them, so it is run again then. (The menu's tint is at least 0.7 opaque.)
 function glassRule() {
   function rule(name, namespace) {
     return "hl.layer_rule({ name = \"" + name + "\", match = { namespace = \"^" + namespace + "$\" }, blur = true, ignore_alpha = "
       + BLUR_IGNORE_ALPHA + ", no_anim = true, animation = \"none\" })";
   }
-  return ["hyprctl", "eval", rule(GLASS_RULE_NAME, NAMESPACE) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace)];
+  return ["hyprctl", "eval", rule(GLASS_RULE_NAME, NAMESPACE) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace) + "\n" + rule(GRID_GLASS_RULE_NAME, GRID.namespace)];
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    GEOM: GEOM, GLYPH: GLYPH, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
-    NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
+    GEOM: GEOM, GLYPH: GLYPH, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, GRID: GRID, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
+    NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, GRID_GLASS_RULE_NAME: GRID_GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
   };
 }
