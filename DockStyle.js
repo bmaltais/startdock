@@ -150,12 +150,14 @@ var MENU = {
 };
 
 // The Apps panel (docs/SPEC.md "Apps panel", docs/FIDELITY.md "Apps panel"): a floating panel of the menu's glass (the `menu*` tokens), centred on the
-// screen, with the search field in a pill of its own above it (macOS 27's Apps view). Every length but the first four is a multiple of the icon's
-// side, read from captures of macOS 26 and 27 (docs/FIDELITY.md); DockApps.layout turns them into pixels. `iconRatio` is the icon's share of the
-// screen's width (kept between `minIcon` and `maxIcon` px), `heightShare` the most of the screen's height the pill and panel take.
+// screen, with the search field in a pill of its own above it (macOS 27's Apps view). Every length but the ratios below is a multiple of one of two
+// sides, read from captures of macOS 26 and 27 (docs/FIDELITY.md); DockApps.layout turns them into pixels. `iconRatio` is the icon's share of the
+// screen's width (the icons, the grid and the panel; `appsScale` multiplies it) and `searchRatio` the same for the search area (the pill, its text and
+// the chips; `appsSearchScale`), each kept between `minIcon` and `maxIcon` px; `heightShare` is the most of the screen's height the pill and panel take.
 var GRID = {
   columns: 7,
-  iconRatio: 0.02115,  // about 41 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
+  iconRatio: 0.0235,   // about 45 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
+  searchRatio: 0.02115,  // about 41 px at 1920 (the `appsSearchScale` setting multiplies it)
   minIcon: 24,
   maxIcon: 64,
   heightShare: 0.9,

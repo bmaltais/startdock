@@ -161,8 +161,8 @@ test("edited: a printable character is added, Backspace removes one, anything el
 
 test("layout: the pill and panel keep to the screen, on any screen, and the panel is about 14 icons wide", () => {
   for (const [w, h] of [[1280, 800], [1920, 1080], [3840, 2160], [640, 480]]) {
-    for (const scale of [undefined, 50, 100, 150]) {
-      const L = A.layout(w, h, GRID, scale);
+    for (const [scale, search] of [[undefined, undefined], [50, 150], [100, 100], [150, 50], [150, 150]]) {
+      const L = A.layout(w, h, GRID, scale, search);
       assert.ok(L.icon >= GRID.minIcon && L.icon <= GRID.maxIcon);
       assert.ok(L.panelWidth <= w);
       assert.ok(L.pillHeight + L.pillGap + L.panelHeight <= Math.round(h * GRID.heightShare));
@@ -170,23 +170,68 @@ test("layout: the pill and panel keep to the screen, on any screen, and the pane
     }
   }
   const L = A.layout(1920, 1080, GRID);
-  assert.equal(L.icon, 41);
+  assert.equal(L.icon, 45);
   assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
-  assert.ok(Math.abs(L.panelWidth / 1920 - 0.30) < 0.01);
-  assert.ok(Math.abs(L.panelHeight / 1080 - 0.36) < 0.02);
-  assert.equal(A.layout(1280, 800, GRID).icon, 27);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.33) < 0.01);
+  assert.ok(Math.abs(L.panelHeight / 1080 - 0.40) < 0.02);
+  assert.equal(A.layout(1280, 800, GRID).icon, 30);
 });
 
 test("layout: appsScale multiplies the icon (and so the panel) before the clamp; a missing or bad one is 100", () => {
   const base = A.layout(1920, 1080, GRID);
   assert.deepEqual(A.layout(1920, 1080, GRID, 100), base);
   for (const bad of [null, "x", NaN, 0, -5]) assert.deepEqual(A.layout(1920, 1080, GRID, bad), base);
-  assert.equal(A.layout(1920, 1080, GRID, 80).icon, 32);
-  assert.equal(A.layout(1920, 1080, GRID, 130).icon, 53);
-  assert.equal(A.layout(1920, 1080, GRID, 150).icon, 61);
+  assert.equal(A.layout(1920, 1080, GRID, 80).icon, 36);
+  assert.equal(A.layout(1920, 1080, GRID, 130).icon, 59);
+  assert.equal(A.layout(1920, 1080, GRID, 150).icon, GRID.maxIcon);
   assert.equal(A.layout(1920, 1080, GRID, 50).icon, GRID.minIcon);
   assert.ok(A.layout(1920, 1080, GRID, 130).panelWidth > base.panelWidth);
   assert.ok(A.layout(1920, 1080, GRID, 80).panelWidth < base.panelWidth);
+});
+
+// The search area (pill, header, magnifier, chips) is its own side: appsSearchScale. The search side at the default is what the owner settled on in #6.
+const SEARCH_KEYS = ["pillWidth", "pillHeight", "pillGap", "fieldFont", "glyph", "chipTop", "chipHeight", "chipFont", "chipPad", "chipGap"];
+const pick = (L, keys) => keys.map((k) => L[k]);
+const others = (L) => Object.keys(L).filter((k) => SEARCH_KEYS.indexOf(k) < 0);
+
+test("layout: at the defaults the search area is 41 px worth and the pill is 357 px wide, 56 px tall (what #6 gave); the icon is 45 px", () => {
+  const L = A.layout(1920, 1080, GRID);
+  assert.equal(L.icon, 45);
+  assert.equal(L.pillWidth, 357);
+  assert.equal(L.pillHeight, 56);
+  assert.equal(L.fieldFont, 16);
+  assert.equal(L.chipHeight, 21);
+  assert.equal(L.panelWidth, 630);
+  assert.equal(L.panelHeight, 432);
+  assert.deepEqual(A.layout(1920, 1080, GRID, 100, 100), L);
+  for (const bad of [null, "x", NaN, 0, -5]) assert.deepEqual(A.layout(1920, 1080, GRID, 100, bad), L);
+});
+
+test("layout: appsSearchScale changes only the search area, appsScale only the rest", () => {
+  const base = A.layout(1920, 1080, GRID);
+  for (const search of [50, 70, 130, 150]) {
+    const L = A.layout(1920, 1080, GRID, 100, search);
+    assert.deepEqual(pick(L, others(L)), pick(base, others(base)), "search " + search);
+    assert.notDeepEqual(pick(L, SEARCH_KEYS), pick(base, SEARCH_KEYS));
+  }
+  for (const scale of [50, 80, 130, 150]) {
+    const L = A.layout(1920, 1080, GRID, scale);
+    assert.deepEqual(pick(L, SEARCH_KEYS), pick(base, SEARCH_KEYS), "icons " + scale);
+    assert.notDeepEqual(pick(L, others(L)), pick(base, others(base)));
+  }
+  assert.equal(A.layout(1920, 1080, GRID, 100, 50).pillHeight, 33);
+  assert.ok(A.layout(1920, 1080, GRID, 100, 150).pillWidth > base.pillWidth);
+  assert.ok(A.layout(1920, 1080, GRID, 100, 50).pillWidth < base.pillWidth);
+});
+
+test("layout: the panel's width follows the icon area alone, and the pill and panel still fit the screen's height share", () => {
+  const base = A.layout(1920, 1080, GRID);
+  for (const search of [50, 150]) assert.equal(A.layout(1920, 1080, GRID, 100, search).panelWidth, base.panelWidth);
+  assert.ok(A.layout(1920, 1080, GRID, 130, 70).panelWidth > base.panelWidth);
+  for (const [w, h] of [[1920, 1080], [1280, 600], [640, 480]]) {
+    const L = A.layout(w, h, GRID, 150, 150);
+    assert.ok(L.pillHeight + L.pillGap + L.panelHeight <= Math.round(h * GRID.heightShare));
+  }
 });
 
 test("layout: the text follows the icon but never goes under its minimum (header 2.8% of the panel's width by default)", () => {
@@ -195,10 +240,11 @@ test("layout: the text follows the icon but never goes under its minimum (header
   assert.ok(L.chipFont >= GRID.minFont && L.labelFont >= GRID.minFont);
   assert.ok(L.labelFont >= 12 && L.labelFont <= 13);
   const big = A.layout(1920, 1080, GRID, 130);
-  assert.ok(big.labelFont > L.labelFont && big.fieldFont > L.fieldFont);
+  assert.ok(big.labelFont > L.labelFont);
+  assert.ok(A.layout(1920, 1080, GRID, 100, 130).fieldFont > L.fieldFont && A.layout(1920, 1080, GRID, 100, 130).chipFont > L.chipFont);
   for (const [w, h] of [[640, 480], [1280, 800], [3840, 2160]]) {
     for (const scale of [50, 100, 150]) {
-      const S = A.layout(w, h, GRID, scale);
+      const S = A.layout(w, h, GRID, scale, scale);
       assert.ok(S.labelFont >= GRID.minFont && S.chipFont >= GRID.minFont && S.fieldFont >= GRID.minFieldFont);
     }
   }

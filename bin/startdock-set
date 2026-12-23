@@ -23,7 +23,8 @@ const SPEC = {
   recents: { kind: "bool" },
   apps: { kind: "bool" },
   trash: { kind: "bool" },
-  appsScale: { kind: "int", lo: C.MIN_APPS_SCALE, hi: C.MAX_APPS_SCALE, note: "percent of the Apps panel's default size" },
+  appsScale: { kind: "int", lo: C.MIN_APPS_SCALE, hi: C.MAX_APPS_SCALE, note: "percent of the Apps panel's default icon size (icons, grid, panel)" },
+  appsSearchScale: { kind: "int", lo: C.MIN_APPS_SCALE, hi: C.MAX_APPS_SCALE, note: "percent of the Apps panel's default search area (pill, header, chips)" },
   autohide: { kind: "bool" },
   colorScheme: { kind: "enum", values: ["theme", "dark", "light"] },
   displays: { kind: "enum", values: ["follow", "all"] },
@@ -37,7 +38,7 @@ function usage() {
   const lines = KEYS.map((k) => {
     const s = SPEC[k];
     const what = s.kind === "int" ? `${s.lo}-${s.hi}${s.note ? ", " + s.note : ""}` : s.kind === "bool" ? "true|false" : s.values.join("|");
-    return `  ${k.padEnd(11)} ${what}`;
+    return `  ${k.padEnd(16)} ${what}`;
   });
   return "usage: startdock-set [KEY VALUE ... | KEY=VALUE ... | reset [KEY ...]] [--no-reload]\n" + lines.join("\n");
 }
@@ -86,8 +87,8 @@ function load() {
 
 function show(entry) {
   const view = C.effectiveView(entry);
-  for (const k of KEYS) console.log(`${k.padEnd(11)} ${view[k]}${Object.prototype.hasOwnProperty.call(entry, k) ? "" : "  (default)"}`);
-  console.log(`${"pins".padEnd(11)} ${Array.isArray(entry.pins) ? entry.pins.length + " set" : "(default: first terminal, browser, file manager)"}`);
+  for (const k of KEYS) console.log(`${k.padEnd(16)} ${view[k]}${Object.prototype.hasOwnProperty.call(entry, k) ? "" : "  (default)"}`);
+  console.log(`${"pins".padEnd(16)} ${Array.isArray(entry.pins) ? entry.pins.length + " set" : "(default: first terminal, browser, file manager)"}`);
 }
 
 // One atomic replace, then read back: the shell and other tools edit this file too.

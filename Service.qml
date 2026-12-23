@@ -329,6 +329,7 @@ Item {
       entries: DesktopEntries.applications.values
       suggested: root.suggestedIds
       appsScale: root.view.appsScale
+      appsSearchScale: root.view.appsSearchScale
       tokens: root.tk
       resolver: icons
       onLaunched: function (entry) { root.launchEntry(entry) }

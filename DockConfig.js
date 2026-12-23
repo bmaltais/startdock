@@ -2,7 +2,7 @@
 // and via `require` under Node.
 //
 // They live in the plugin's own entry in the shell config's `plugins[]` array: `{ id: "io.github.bmaltais.startdock", size, magnify,
-// bounce, indicators, recents, apps, appsScale, trash, colorScheme, displays, position, autohide, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
+// bounce, indicators, recents, apps, appsScale, appsSearchScale, trash, colorScheme, displays, position, autohide, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
 // into something unusable falls back to the default.
 
 .import "DockPosition.js" as DockPosition
@@ -12,7 +12,7 @@ var MIN_SIZE = 16;
 var MAX_SIZE = 128;
 var DEFAULT_MAGNIFY = 54;
 var MAX_MAGNIFY = 160;
-var DEFAULT_APPS_SCALE = 100;   // percent: the Apps panel's size against its default (DockApps.layout multiplies the icon by it)
+var DEFAULT_APPS_SCALE = 100;   // percent: the Apps panel's icon area (icons, grid, panel) against its default, and appsSearchScale the search area's (DockApps.layout)
 var MIN_APPS_SCALE = 50;
 var MAX_APPS_SCALE = 150;
 var SCHEMES = ["theme", "dark", "light"];
@@ -85,6 +85,7 @@ function effectiveView(entry) {
     colorScheme: SCHEMES.indexOf(source.colorScheme) >= 0 ? source.colorScheme : "theme",
     displays: DISPLAYS.indexOf(source.displays) >= 0 ? source.displays : DISPLAYS[0],
     appsScale: Math.round(numberIn(source.appsScale, DEFAULT_APPS_SCALE, MIN_APPS_SCALE, MAX_APPS_SCALE)),
+    appsSearchScale: Math.round(numberIn(source.appsSearchScale, DEFAULT_APPS_SCALE, MIN_APPS_SCALE, MAX_APPS_SCALE)),
     position: DockPosition.valid(source.position),
     autohide: booleanOr(source.autohide, false),
     pins: Array.isArray(source.pins) ? pinList(source.pins) : null,
