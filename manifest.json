@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "io.github.bmaltais.startdock",
   "name": "StartDock",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Bernard Maltais",
   "license": "MIT",
-  "description": "A dock that looks and feels like the macOS Dock for Omarchy: a floating shelf of pinned and running apps with magnification, launch bounce, running dots and hover labels.",
+  "description": "A dock that looks and feels like the macOS 26 Dock for Omarchy: a floating glass shelf at the bottom, left or right edge of one or several screens, with Apps and Trash tiles, pinned and running apps, magnification, launch bounce and hover labels.",
   "kinds": ["service"],
   "keepLoaded": true,
   "entryPoints": {

@@ -1,0 +1,19 @@
+# Changelog
+
+StartDock is built in slices. Versions before 0.3.0 were never tagged or published; they are listed so the history reads in order.
+
+## 0.3.0 (2026-12-23)
+
+- **Apps and Trash tiles** (`apps`, `trash`, both on by default): an Apps tile first (opens Omarchy's menu) and a Trash tile last, empty or full as the XDG trash is, with `Open` and `Empty Trash` (it asks a second time before it erases).
+- **`bin/startdock-set`**: shows the settings in effect and changes them safely (each value checked, one atomic write of this plugin's entry only, the shell asked to reload).
+- Release preparation: a public README with a settings table, `docs/GALLERY.md`, `docs/LISTING.md` (what the Omarchy plugin marketplace needs, and the checklist to make the repository public), `preview.png`, the screenshots retaken for the current dock, and `docs/FIDELITY.md` cleaned of private references and brought up to date (default size 36).
+- Default tile size 36 (magnify 54).
+
+## 0.2.0 (2026-12)
+
+- **Right-click menu** (windows, `Options` > `Keep in Dock`, `Hide`, `Quit`), **drag to reorder** and to unpin, **separators**, **recent apps**.
+- **Several screens** (`displays`: `follow` or `all`), **auto-hide**, **position** (`bottom`, `left`, `right`), the dock retuned to the measured macOS 26 Dock.
+
+## 0.1.0 (2026-12)
+
+- The shelf and its tiles for pinned and running apps, running dots, click to launch or focus, magnification, launch bounce and hover labels, in a dark and a light look.

@@ -7,6 +7,7 @@
 | see the plugin run, hover it, click it | `scripts/dev` | no: a nested desktop out of reach of your mouse and keyboard, with a home of its own (starting and ending it moves the real cursor once, the devkit's `dev --help` says why) |
 | check it loads quietly in each look | `npm run smoke` | no |
 | retake the README's screenshots | `scripts/screenshots.sh`, `scripts/screenshots-screens.sh` for auto-hide and two screens, `scripts/screenshots-sides.sh` for the left and right positions (size 36 and 64, dark and light) | no |
+| rebuild `preview.png`, the marketplace's picture (from the hero shots; docs/LISTING.md) | `scripts/make-preview.sh` | no: ImageMagick only |
 | retake the Apps and Trash pictures (the session's own trash is filled and emptied; the menu is only opened, never chosen) | `scripts/screenshots-system.sh` | no |
 | check the dock beside a bar (the session has Omarchy's, on top): surfaces, centring, the side strip and the bar's rows | `scripts/bar-check.sh` | no: the session only |
 | try several screens, hot-plug, auto-hide | `scripts/multiscreen.sh check` (or `up`, then `scripts/multiscreen.sh at X Y`, `plug`, `unplug NAME`, `gshot FILE`, `layout`) | no: a headless sway of its own |

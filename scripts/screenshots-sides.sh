@@ -81,7 +81,7 @@ for pos in left right; do
   keys Escape
   "$dev" move 640 20 >/dev/null; sleep 0.8
   # a pinned tile dragged well away from the shelf, toward the middle of the screen: the Remove chip
-  read -r px py < <(tile_mid 0)
+  read -r px py < <(layout | jq -r '[.tiles[] | select(.section == "pinned")][0] | "\(.x + .width / 2 | floor) \(.y + .height / 2 | floor)"')   # the first pinned tile (the Apps tile cannot be dragged)
   mid=$([[ $pos == left ]] && echo 520 || echo 760)
   ( DEV_HOLD_MS=2200 "$dev" drag "$px" "$py" "$mid" "$py" 700 >/dev/null 2>&1 & pid=$!; sleep 2; "$dev" shot "$out/$pos-drag-remove.png" >/dev/null; wait "$pid" )
   magick "$out/$pos-drag-remove.png" -crop "700x300+$([[ $pos == left ]] && echo 0 || echo 580)+$((py - 150))" +repage "$out/$pos-drag-remove.png"; echo "  $out/$pos-drag-remove.png"
