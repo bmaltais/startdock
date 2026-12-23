@@ -46,11 +46,17 @@ for look in dark light; do
   shot "system-$look-full"
 done
 
-# The Trash's menu, Empty Trash asked to confirm (Down, Down, Return only arms the row; the menu is closed with Escape).
+# The Trash's menu, Empty Trash asked to confirm: Down, Down, Return only arms the row; the menu is closed with Escape, and nothing is chosen
+# twice. Return is pressed only when the trash is full, the menu is open and the selected row is `Empty Trash` (a dimmed row is never
+# selected, so Return on `Open` would start the real file manager).
+: >"$trash/probe.txt"; wait_full true
 "$dev" set '{"size": 48, "magnify": 72, "colorScheme": "dark", "position": "bottom"}' >/dev/null; sleep 1.5
 read -r tx ty < <(tile_mid system:trash)
 "$dev" rclick "$tx" "$ty" >/dev/null; sleep 1
-for k in Down Down Return; do "$dev" key "$k" >/dev/null; sleep 0.3; done
+layout | jq -e '.menu.shown' >/dev/null || { echo "screenshots: the Trash's menu did not open" >&2; exit 1; }
+for k in Down Down; do "$dev" key "$k" >/dev/null; sleep 0.3; done
+if [[ $(layout | jq -r '.menu.selected') != "Empty Trash" ]]; then "$dev" key Escape >/dev/null; echo "screenshots: the selected row is not Empty Trash: not pressing Return" >&2; exit 1; fi
+"$dev" key Return >/dev/null; sleep 0.5
 shot system-menu-confirm
 "$dev" key Escape >/dev/null; sleep 0.5
 

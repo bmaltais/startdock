@@ -14,9 +14,14 @@ Item {
   property bool full: false
   readonly property string dir: DockSystem.trashFilesDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME"))
 
-  // Look at the folder now (a look already under way is not repeated).
+  // A look was asked for while one was under way: its answer may be from before what prompted it (the trash was just emptied), so one more follows.
+  property bool again: false
+
+  // Look at the folder now.
   function check() {
-    if (trash.active && !probe.running) probe.running = true
+    if (!trash.active) return
+    if (probe.running) trash.again = true
+    else probe.running = true
   }
 
   // Empty it. Refused unless the tile says it is full (the menu's row is dimmed otherwise); the folder is looked at again when it is done.
@@ -27,16 +32,24 @@ Item {
     emptier.running = true
   }
 
-  onActiveChanged: if (!trash.active) trash.full = false
+  onActiveChanged: if (!trash.active) {
+    trash.full = false
+    trash.again = false
+  }
 
   Process {
     id: probe
     command: DockSystem.trashProbeArgv(trash.dir)
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: trash.full = DockSystem.trashIsFull(text)
+      // An answer that arrives after the tile was turned off is dropped.
+      onStreamFinished: if (trash.active) trash.full = DockSystem.trashIsFull(text)
     }
     stderr: StdioCollector {}
+    onExited: if (trash.again) {
+      trash.again = false
+      trash.check()
+    }
   }
 
   Process {

@@ -5,7 +5,7 @@
 // installed app. Omarchy's grid of apps (`omarchy-shell omarchy.dock apps`, and the menu's own `apps` route, which runs the same command) is the
 // built-in `omarchy.dock` plugin's: StartDock replaces that plugin and, with it off, the command finds no target and does nothing. The Trash is
 // the XDG one (`$XDG_DATA_HOME/Trash/files`, else `~/.local/share/Trash/files`): the tile is full when that folder holds anything, dotfiles
-// included. It is opened and emptied with `gio`, which finds the same folder from the same environment.
+// included. It is opened and emptied with `gio`, which does not use this process's environment: it asks the user's D-Bus session's GVfs trash daemon, which covers the home trash and every mounted drive's trash (`.Trash-UID`), so the tile, which reads the home trash only, can differ from what Empty Trash erases.
 
 // The argv of a click on the Apps tile.
 var APPS_ARGV = ["omarchy-menu", "toggle", "root"];
@@ -18,9 +18,10 @@ function trashFilesDir(xdgDataHome, home) {
   return base + "/Trash/files";
 }
 
-// The argv that prints the first thing in `dir` and stops: nothing printed means empty (or no folder at all).
+// The argv that prints the first thing in `dir` and stops: nothing printed means empty (or no folder at all). -H follows `dir` itself when it
+// is a symlink (Trash/files may be one).
 function trashProbeArgv(dir) {
-  return ["find", dir, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"];
+  return ["find", "-H", dir, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"];
 }
 
 // Whether the probe's output says the trash has something in it.

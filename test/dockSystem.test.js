@@ -12,7 +12,7 @@ test("the trash folder is the XDG one: under an absolute XDG_DATA_HOME, else und
 });
 
 test("the probe is an argv that prints the first entry (dotfiles too) and stops; any output means full", () => {
-  assert.deepEqual(S.trashProbeArgv("/t/files"), ["find", "/t/files", "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"]);
+  assert.deepEqual(S.trashProbeArgv("/t/files"), ["find", "-H", "/t/files", "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"]);
   assert.equal(S.trashIsFull("/t/files/a.txt\n"), true);
   assert.equal(S.trashIsFull(""), false);
   assert.equal(S.trashIsFull("\n"), false);

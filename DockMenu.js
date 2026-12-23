@@ -8,7 +8,7 @@
 //
 // A row: { kind: "header" | "window" | "item" | "submenu" | "sep", label, enabled, checked, marker, action, confirm, children }. `marker` is
 // "check" (the window in front) or "diamond" (a window that is hidden), as the real Dock marks them. A row with `confirm: { label }` asks
-// twice (`pick`): the first choice turns it into the confirm row, the second runs it.
+// twice (`pick`): the first choice turns it into the confirm row, a later one (not within CONFIRM_GUARD_MS) runs it.
 
 .import "DockPosition.js" as DockPosition
 
@@ -95,11 +95,17 @@ function selectable(row) {
   return !!row && row.kind !== "sep" && row.kind !== "header" && row.enabled !== false;
 }
 
-// What choosing `row` does, given whether it is the armed row (the one that has asked to be confirmed): { run, armed }. A row with a
-// `confirm` is armed by the first choice and runs on the next; any other chosen row runs. `run` is the action, or null.
-function pick(row, armed) {
+// How soon after a row is armed a choice may confirm it: a double click or a held key (two choices in a few ms) never confirms.
+var CONFIRM_GUARD_MS = 500;
+
+// What choosing `row` does, given when it was armed (`armedAt`, ms; null when it is not the armed row) and the time now: { run, armed }. A row
+// with a `confirm` is armed by the first choice and runs on a later one; one chosen too early after arming (CONFIRM_GUARD_MS) stays armed and
+// runs nothing. Any other chosen row runs. `run` is the action, or null.
+function pick(row, armedAt, now) {
   if (!selectable(row) || !row.action) return { run: null, armed: false };
-  if (row.confirm && !armed) return { run: null, armed: true };
+  if (!row.confirm) return { run: row.action, armed: false };
+  var armed = typeof armedAt === "number";
+  if (!armed || now - armedAt < CONFIRM_GUARD_MS) return { run: null, armed: true };
   return { run: row.action, armed: false };
 }
 
@@ -141,5 +147,5 @@ function submenuSide(position, panelX, panelW, w, screenW, margin) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MAX_LABEL: MAX_LABEL, windowSet: windowSet, liveAction: liveAction, rows: rows, selectable: selectable, pick: pick, labelOf: labelOf, step: step, place: place, submenuSide: submenuSide };
+  module.exports = { MAX_LABEL: MAX_LABEL, CONFIRM_GUARD_MS: CONFIRM_GUARD_MS, windowSet: windowSet, liveAction: liveAction, rows: rows, selectable: selectable, pick: pick, labelOf: labelOf, step: step, place: place, submenuSide: submenuSide };
 }

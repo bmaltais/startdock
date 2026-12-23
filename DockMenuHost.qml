@@ -28,8 +28,12 @@ Item {
   // The screen the surface is on: where the menu was opened, else the first (null when there is none).
   readonly property var screen: host.openedOn ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
 
-  // The menu as `layout` reports it.
-  function report() { return { shown: host.shown, screen: host.shown && host.openedOn ? host.openedOn.name : "" } }
+  // The menu as `layout` reports it: whether it is open, on which screen, and the label of the row the keyboard or pointer is on ("" for none), so
+  // a script can refuse to press Return unless it is on the row it means.
+  function report() {
+    const row = host.shown ? view.rows[view.current] : null
+    return { shown: host.shown, screen: host.shown && host.openedOn ? host.openedOn.name : "", selected: row ? String(row.label ?? "") : "" }
+  }
 
   // Opened from the dock `panel` (its screen, position and row) on the tile at `index`, tiles of `size` px.
   function openFor(panel, index, size) {

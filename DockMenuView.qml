@@ -25,6 +25,8 @@ Item {
   // The row of the panel that has asked to be confirmed (-1: none): a row with a `confirm` (Empty Trash) turns into it on the first choice and
   // runs on the second. Moving to another row takes it back.
   property int armed: -1
+  // When it was armed (ms): DockMenu.pick refuses a confirm that comes within DockMenu.CONFIRM_GUARD_MS, as a double click or a held key would.
+  property real armedAt: 0
 
   readonly property var cfg: DockStyle.MENU
   readonly property var submenuRows: menu.subOpen && menu.rows[menu.current] ? menu.rows[menu.current].children || [] : []
@@ -59,9 +61,13 @@ Item {
 
   // Choose `row`, the row `index` of the main panel (`main`) or of the submenu. One that asks to be confirmed is armed and the menu stays open.
   function choose(row, index, main) {
-    var step = DockMenu.pick(row, main && menu.armed === index)
+    var now = Date.now()
+    var step = DockMenu.pick(row, main && menu.armed === index ? menu.armedAt : null, now)
     if (step.armed) {
-      menu.armed = index
+      if (menu.armed !== index) {
+        menu.armed = index
+        menu.armedAt = now
+      }
       return
     }
     if (!step.run) return
@@ -117,7 +123,8 @@ Item {
       } else if (event.key === Qt.Key_Up) {
         menu.move(-1)
       } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-        menu.activate()
+        // A held key repeats: only the press itself chooses.
+        if (!event.isAutoRepeat) menu.activate()
       } else if (event.key === Qt.Key_Right) {
         if (!menu.subOpen && menu.rows[menu.current] && menu.rows[menu.current].kind === "submenu") menu.openSub(true)
       } else if (event.key === Qt.Key_Left) {
@@ -259,6 +266,8 @@ Item {
             hoverEnabled: true
             onEntered: panel.hovered(row.index)
             onClicked: panel.picked(row.index)
+            // The second click of a double click is not a second choice.
+            onDoubleClicked: function (mouse) { mouse.accepted = true }
           }
         }
       }

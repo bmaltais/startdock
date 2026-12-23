@@ -148,20 +148,28 @@ test("the Apps tile has no menu", () => {
   assert.deepEqual(Menu.rows({ kind: "system", system: "apps", windows: [] }, never), []);
 });
 
-test("Empty Trash asks twice: the first choice arms the row and shows the confirm label, the second runs it", () => {
+test("Empty Trash asks twice: the first choice arms the row and shows the confirm label, a later one runs it", () => {
   const row = Menu.rows(trash(true), never)[1];
   assert.equal(Menu.labelOf(row, false), "Empty Trash");
   assert.equal(Menu.labelOf(row, true), "Confirm Empty");
-  assert.deepEqual(Menu.pick(row, false), { run: null, armed: true });
-  assert.deepEqual(Menu.pick(row, true), { run: { type: "emptyTrash" }, armed: false });
+  assert.deepEqual(Menu.pick(row, null, 1000), { run: null, armed: true });
+  assert.deepEqual(Menu.pick(row, 1000, 1000 + Menu.CONFIRM_GUARD_MS), { run: { type: "emptyTrash" }, armed: false });
+  assert.deepEqual(Menu.pick(row, 1000, 60000), { run: { type: "emptyTrash" }, armed: false });
+});
+
+test("a confirm that comes too soon after arming (a double click, a held key) runs nothing and keeps the row armed", () => {
+  const row = Menu.rows(trash(true), never)[1];
+  for (const now of [1000, 1001, 1000 + Menu.CONFIRM_GUARD_MS - 1]) assert.deepEqual(Menu.pick(row, 1000, now), { run: null, armed: true }, String(now));
+  // the guard is a count from the arming: an armedAt of 0 (the clock's start) is still armed
+  assert.deepEqual(Menu.pick(row, 0, 10), { run: null, armed: true });
 });
 
 test("a row without a confirm runs at once; a dimmed row never runs, armed or not", () => {
   const rows = Menu.rows(trash(false), never);
-  assert.deepEqual(Menu.pick(rows[0], false), { run: { type: "openTrash" }, armed: false });
-  assert.deepEqual(Menu.pick(rows[1], false), { run: null, armed: false });
-  assert.deepEqual(Menu.pick(rows[1], true), { run: null, armed: false });
-  assert.deepEqual(Menu.pick({ kind: "sep" }, false), { run: null, armed: false });
+  assert.deepEqual(Menu.pick(rows[0], null, 0), { run: { type: "openTrash" }, armed: false });
+  assert.deepEqual(Menu.pick(rows[1], null, 0), { run: null, armed: false });
+  assert.deepEqual(Menu.pick(rows[1], 0, 99999), { run: null, armed: false });
+  assert.deepEqual(Menu.pick({ kind: "sep" }, null, 0), { run: null, armed: false });
   assert.equal(Menu.labelOf(rows[0], true), "Open");
 });
 

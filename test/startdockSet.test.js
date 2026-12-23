@@ -4,6 +4,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const cp = require("node:child_process");
+require("./qmlimport.js");
+const C = require("../DockConfig.js");
+const P = require("../DockPosition.js");
 
 const bin = path.resolve(__dirname, "..", "bin", "startdock-set");
 const ID = "io.github.bmaltais.startdock";
@@ -76,4 +79,15 @@ test("apps and trash are settings: true or false, shown with their defaults", ()
     run(file, "reset", "trash");
     assert.deepEqual(mine(file), { id: ID, apps: false });
   } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
+test("its settings are DockConfig's: the keys plus pins are the view's keys, the enums are the config's", () => {
+  const src = fs.readFileSync(bin, "utf8");
+  const keys = [...src.matchAll(/^  (\w+): \{ kind:/gm)].map((m) => m[1]);
+  assert.deepEqual([...keys, "pins"].sort(), Object.keys(C.effectiveView({})).sort());
+  const enums = Object.fromEntries([...src.matchAll(/^  (\w+): \{ kind: "enum", values: (\[[^\]]*\])/gm)].map((m) => [m[1], JSON.parse(m[2])]));
+  assert.deepEqual(Object.keys(enums).sort(), ["colorScheme", "displays", "position"]);
+  assert.deepEqual(enums.colorScheme, C.SCHEMES);
+  assert.deepEqual(enums.displays, C.DISPLAYS);
+  assert.deepEqual(enums.position, P.POSITIONS);
 });

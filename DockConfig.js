@@ -138,7 +138,7 @@ function entryWithPins(entry, pinList, pluginId) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    DEFAULT_SIZE: DEFAULT_SIZE, MIN_SIZE: MIN_SIZE, MAX_SIZE: MAX_SIZE, DEFAULT_MAGNIFY: DEFAULT_MAGNIFY, MAX_MAGNIFY: MAX_MAGNIFY,
+    DEFAULT_SIZE: DEFAULT_SIZE, MIN_SIZE: MIN_SIZE, MAX_SIZE: MAX_SIZE, DEFAULT_MAGNIFY: DEFAULT_MAGNIFY, MAX_MAGNIFY: MAX_MAGNIFY, SCHEMES: SCHEMES, DISPLAYS: DISPLAYS,
     DEFAULT_PIN_CANDIDATES: DEFAULT_PIN_CANDIDATES, findPluginEntry: findPluginEntry, effectiveView: effectiveView, pinId: pinId,
     defaultPins: defaultPins, mergePins: mergePins, unsavablePins: unsavablePins, entryWithPins: entryWithPins,
   };
