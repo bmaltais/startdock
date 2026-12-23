@@ -1,0 +1,11 @@
+# StartDock
+
+A macOS-style dock for the Omarchy shell (Quickshell/QML). Behaviour: `docs/SPEC.md`. How close it is to the real Dock, and what is missing: `docs/FIDELITY.md` (keep it current when a behaviour changes).
+
+## Checking changes
+
+- `npm run check` before committing (the devkit's `check` plus `node --test`); the pre-commit hook runs it once `git config core.hooksPath .githooks` is set. Source files stay under ~5000 tokens (bytes/4).
+- Editing `Service.qml` or another QML file: try it in the test session, never on the user's desktop (`docs/testing.md`): `scripts/dev up`, `run`, `move`, `click`, `set`, `shot FILE` (look at it), `layout`, `errors` (0 = clean), `reload` after an edit, `down` when done. `scripts/screenshots.sh` retakes the README's pictures.
+- The rules live in pure JS (`Dock*.js`, no Quickshell imports) with tests in `test/`; keep new rules there, not in QML.
+- `scripts/devkit` is a submodule of `bmaltais/omarchy-plugin-devkit`: fix the kit in its own repository and move the pointer; do not edit it here.
+- Every `Text` says `textFormat: Text.PlainText`. A launch is an argv list, never a shell string with a name or an id in it.

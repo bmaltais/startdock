@@ -1,0 +1,12 @@
+{
+  "name": "startdock",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Checks for StartDock: Node tests for the pure JS modules, plus the manifest, QML and shell-script checks.",
+  "scripts": {
+    "test": "node --test",
+    "lint:qml": "scripts/devkit/bin/qmllint",
+    "check": "scripts/check",
+    "smoke": "scripts/smoke.sh"
+  }
+}

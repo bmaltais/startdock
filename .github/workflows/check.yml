@@ -1,0 +1,13 @@
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  check:
+    uses: bmaltais/omarchy-plugin-devkit/.github/workflows/app-check.yml@v0.4.1
+    with:
+      node: true

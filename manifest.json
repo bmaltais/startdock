@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.bmaltais.startdock",
+  "name": "StartDock",
+  "version": "0.1.0",
+  "author": "Bernard Maltais",
+  "license": "MIT",
+  "description": "A dock that looks and feels like the macOS Dock for Omarchy: a floating shelf of pinned and running apps with magnification, launch bounce, running dots and hover labels.",
+  "kinds": ["service"],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  },
+  "homepage": "https://github.com/bmaltais/startdock"
+}

@@ -1,0 +1,30 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const H = require("../DockHyprland.js");
+
+test("normalizedAddress adds 0x to bare hex and refuses anything else", () => {
+  assert.equal(H.normalizedAddress("56538020a4f0"), "0x56538020a4f0");
+  assert.equal(H.normalizedAddress("0x56538020a4f0"), "0x56538020a4f0");
+  for (const bad of ["", "0x", "x; rm -rf /", "12 34", null, undefined, 5]) assert.equal(H.normalizedAddress(bad), null, String(bad));
+});
+
+test("focusWindow passes the address as an argument and its script parses", () => {
+  const argv = H.focusWindow("abc123");
+  assert.deepEqual(argv.slice(0, 2), ["bash", "-lc"]);
+  assert.equal(argv[4], "0xabc123");
+  assert.ok(!argv[2].includes("abc123"));
+  assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
+  assert.equal(H.focusWindow("nope; ls"), null);
+});
+
+test("launchApp is an argv through Omarchy's launcher, and a terminal app goes through the TUI launcher", () => {
+  assert.deepEqual(H.launchApp({ id: "org.gnome.Nautilus" }), ["omarchy-launch-app", "--", "gtk-launch", "--", "org.gnome.Nautilus.desktop"]);
+  assert.deepEqual(H.launchApp({ id: "nvim", runInTerminal: true, command: ["nvim", "%F"] }), ["omarchy-launch-tui", "nvim"]);
+  assert.deepEqual(H.launchApp({ id: "x", runInTerminal: true, command: [] }), ["omarchy-launch-app", "--", "gtk-launch", "--", "x.desktop"]);
+});
+
+test("launchApp refuses an id that is not a plain desktop id", () => {
+  for (const id of ["", "a b", "$(x)", "-rf", "../x", "a;b", null, 4]) assert.equal(H.launchApp({ id }), null, String(id));
+  assert.equal(H.launchApp(null), null);
+});

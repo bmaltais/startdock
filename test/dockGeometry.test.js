@@ -1,0 +1,84 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const G = require("../DockGeometry.js");
+const Bounce = require("../DockBounce.js");
+const S = require("../DockStyle.js");
+
+test("the shelf is the tile plus its padding, with a quarter-height radius", () => {
+  assert.equal(G.shelfHeight(64), 64 + G.PADIN + G.PADOUT);
+  assert.equal(G.shelfRadius(64), G.shelfHeight(64) / 4);
+});
+
+test("restSlots centres the row, GAP apart, and gives a separator SEP", () => {
+  const slots = G.restSlots([{ kind: "app" }, { kind: "sep" }, { kind: "app" }], 64, 1000);
+  assert.equal(slots[1].w, G.SEP);
+  assert.equal(slots[1].a - (slots[0].a + slots[0].w), G.GAP);
+  const total = slots[2].a + slots[2].w - slots[0].a;
+  assert.ok(Math.abs(slots[0].a - (1000 - total) / 2) < 1e-9);
+});
+
+test("the surface is tall enough for the biggest tile, the bounce and the label", () => {
+  const h = G.windowHeight(64, 96);
+  assert.ok(h >= G.EDGE + G.shelfHeight(64) + 32 + 64 * 0.45 + G.LABEL_ROOM);
+  assert.equal(G.windowHeight(64, 0), G.windowHeight(64, 64));
+});
+
+test("squirclePoints stays inside its box, is symmetric and starts on the top edge", () => {
+  const pts = G.squirclePoints(300, 80, 20, 12);
+  assert.equal(pts.length, 4 * 13);
+  for (const p of pts) {
+    assert.ok(p.x >= -1e-9 && p.x <= 300 + 1e-9 && p.y >= -1e-9 && p.y <= 80 + 1e-9);
+  }
+  assert.ok(Math.abs(pts[0].y) < 1e-9);
+  const xs = pts.map((p) => p.x);
+  assert.ok(Math.abs(Math.min(...xs)) < 1e-9 && Math.abs(Math.max(...xs) - 300) < 1e-9);
+});
+
+test("a squircle corner starts further along the edge than a circle's arc and is about as deep at 45 degrees", () => {
+  const r = 20;
+  const pts = G.squirclePoints(200, 80, r, 14);
+  const topLeft = pts.slice(3 * 14 + 3, 4 * 14 + 4);
+  // the arc leaves the top edge at x = reach (1.3 r), not r
+  const onTop = topLeft.filter((p) => Math.abs(p.y) < 1e-9);
+  assert.ok(Math.max(...onTop.map((p) => p.x)) >= r * 1.2);
+  const diagonal = topLeft.reduce((best, p) => (Math.abs(p.x - p.y) < Math.abs(best.x - best.y) ? p : best));
+  const circleInset = r * (1 - Math.SQRT1_2);
+  assert.ok(Math.abs(diagonal.x - circleInset) < 2.5, "inset " + diagonal.x);
+});
+
+test("the bounce keeps going until the window arrives, after at least two jumps, and stops at the cap", () => {
+  let b = Bounce.begin(1000);
+  let step = Bounce.afterJump(b, true, 1000 + Bounce.JUMP_MS);
+  assert.equal(step.continues, true, "one jump is not enough");
+  step = Bounce.afterJump(step.bounce, true, 1000 + 2 * Bounce.JUMP_MS);
+  assert.equal(step.continues, false);
+  b = Bounce.begin(0);
+  assert.equal(Bounce.afterJump(b, false, 3000).continues, true, "no window yet");
+  assert.equal(Bounce.afterJump({ startedAt: 0, jumps: 8 }, false, Bounce.CAP_MS - 100).continues, false, "capped");
+  assert.equal(Bounce.UP_MS + Bounce.DOWN_MS, 620);
+  assert.equal(Bounce.HEIGHT_FRACTION, 0.45);
+});
+
+test("the dark and light tokens have the same names and the spec's tint and edge", () => {
+  assert.deepEqual(Object.keys(S.DARK).sort(), Object.keys(S.LIGHT).sort());
+  assert.deepEqual(S.DARK.tint, [34, 36, 46, 0.42]);
+  assert.deepEqual(S.LIGHT.tint, [255, 255, 255, 0.74]);
+  assert.equal(S.DARK.edge[3], 0.2);
+  assert.equal(S.LIGHT.edge[3], 0.88);
+});
+
+test("lookFor follows the setting, else the theme's background", () => {
+  assert.equal(S.lookFor("light", 0), "light");
+  assert.equal(S.lookFor("dark", 1), "dark");
+  assert.equal(S.lookFor("theme", S.luminance(0.96, 0.96, 0.96)), "light");
+  assert.equal(S.lookFor("theme", S.luminance(0.05, 0.05, 0.1)), "dark");
+  assert.equal(S.lookFor("theme", undefined), "dark");
+});
+
+test("the glass rule blurs only this layer, and its bash parses", () => {
+  const { spawnSync } = require("node:child_process");
+  const argv = S.glassRule();
+  assert.equal(argv[0], "bash");
+  assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("blur = true"));
+  assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
+});

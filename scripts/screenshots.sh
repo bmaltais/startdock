@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Retake the README's screenshots in the test session (docs/testing.md): the dock idle, magnified with its label, and bouncing, in the dark
+# and the light look. Nothing of the real desktop is touched. Look at every image afterwards.
+#
+#   scripts/screenshots.sh [--out DIR]     DIR defaults to docs/screenshots
+#
+# The session's apps are the machine's: the dock pins the first installed terminal, browser and file manager (DockConfig.defaultPins).
+set -euo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+dev=$repo/scripts/dev
+out=$repo/docs/screenshots
+[[ ${1:-} == --out ]] && out=$2
+mkdir -p "$out"
+trap '"$dev" down >/dev/null 2>&1 || true' EXIT
+
+# Runs hyprctl in the session's own Hyprland, never the real one: the session's environment is loaded in a subshell, and the script
+# stops if that is the same instance as the caller's.
+session_hypr() {
+  (
+    real=${HYPRLAND_INSTANCE_SIGNATURE:-}
+    eval "$("$dev" env)"
+    [[ $HYPRLAND_INSTANCE_SIGNATURE != "$real" ]] || { echo "screenshots: refusing to touch the real Hyprland" >&2; exit 1; }
+    hyprctl "$@"
+  )
+}
+place() { # TITLE X Y W H
+  local addr
+  addr=$(session_hypr -j clients | jq -r --arg t "$1" 'first(.[] | select(.title == $t) | .address)')
+  session_hypr dispatch "hl.dsp.window.float({ action = \"on\", window = \"address:$addr\" })" >/dev/null
+  session_hypr dispatch "hl.dsp.window.resize({ x = $4, y = $5, exact = true, window = \"address:$addr\" })" >/dev/null
+  session_hypr dispatch "hl.dsp.window.move({ x = $2, y = $3, exact = true, window = \"address:$addr\" })" >/dev/null
+}
+shot() { "$dev" shot "$out/$1.png" >/dev/null; echo "  $out/$1.png"; }
+crop() { magick "$out/$1.png" -crop "$2" +repage "$out/$1.png"; }
+
+"$dev" down >/dev/null 2>&1 || true
+"$dev" up
+# The session starts without a wallpaper (the devkit disables Omarchy's background plugin there): turn it on, in the session's own shell.json.
+cfg=$("$dev" env | tr ' ' '\n' | sed -n 's/^HOME=//p')/.config/omarchy/shell.json
+[[ $cfg == /run/user/*/startdock-dev/nest/home/.config/omarchy/shell.json ]] || { echo "screenshots: unexpected session home $cfg" >&2; exit 1; }
+jq '.disabledPlugins = ["omarchy.dock"]' "$cfg" >"$cfg.new" && mv "$cfg.new" "$cfg"
+sleep 3
+
+"$dev" run foot -a foot -T probe sh -c 'ls -la --color=always /usr/lib | head -30; sleep 600' >/dev/null
+"$dev" run foot -a nemo -T files sleep 600 >/dev/null
+sleep 2
+place probe 260 430 760 330
+session_hypr dispatch 'hl.dsp.window.move({ workspace = "2", follow = false, window = "class:nemo" })' >/dev/null   # Files: running, on another workspace
+sleep 1
+
+for look in dark light; do
+  "$dev" set "{\"colorScheme\": \"$look\"}" >/dev/null
+  "$dev" move 1100 100 >/dev/null
+  sleep 1
+  shot "$look-idle"; crop "$look-idle" "560x150+360+650"
+  "$dev" move 585 758 >/dev/null
+  sleep 1
+  shot "$look-magnified"; crop "$look-magnified" "640x190+320+610"
+done
+
+# The launch bounce: a pinned app that takes four seconds to open a window (a desktop entry made in the session's own home), clicked while
+# the pointer is then moved away; shoot a few frames while the tile jumps.
+home=${cfg%/.config/omarchy/shell.json}
+mkdir -p "$home/.local/share/applications"
+cat >"$home/.local/share/applications/slowfoot.desktop" <<'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=sh -c "sleep 4; exec foot -a slowfoot sleep 600"
+Icon=foot
+StartupWMClass=slowfoot
+DESKTOP
+"$dev" reload >/dev/null   # the shell scans desktop entries when it starts
+sleep 1
+"$dev" set '{"colorScheme": "dark", "pins": ["slowfoot", "nemo"]}' >/dev/null
+sleep 1.5
+"$dev" move 1100 100 >/dev/null
+tile=$("$dev" ipc io.github.bmaltais.startdock layout | jq -r '[.screen.height, .tiles[0].x, .tiles[0].y, .tiles[0].width] | @tsv')
+read -r ph tx ty tw <<<"$tile"
+"$dev" click $((tx + tw / 2)) $((800 - ph + ty + tw / 2)) >/dev/null
+"$dev" move 1100 100 >/dev/null
+for n in 1 2 3 4; do
+  "$dev" shot "$out/dark-bounce-$n.png" >/dev/null
+  crop "dark-bounce-$n" "560x200+360+600"
+done
+echo "  $out/dark-bounce-1..4.png"
+
+if ! errors=$("$dev" errors 2>&1); then echo "screenshots: the plugin logged:" >&2; echo "$errors" >&2; exit 1; fi
+echo "screenshots: ok"
