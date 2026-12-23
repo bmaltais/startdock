@@ -16,7 +16,7 @@ Nothing here has been done: the repository is private, no issue is filed.
 | One root preview image (`preview.png`, `.jpg`, `.webp`, `.avif` or `.gif`) | `preview.png` (1600 x 900), made by `scripts/make-preview.sh` from the hero screenshots |
 | Does not overwrite user configuration without consent | it writes only its own entry's `pins` (drag, `Keep in Dock`) and `~/.local/state/omarchy/startdock/recents.json`; `bin/startdock-set` writes only when run |
 
-The marketplace's checks are for structure and compatibility, then an Automated Security Baseline (static, never runs the plugin). Findings it looks for are things like download-to-shell, unpinned external git sources, sudoers changes. StartDock runs `gio trash --empty` and `gio open trash:///` (argv lists, after a two-step confirmation for the first) and `omarchy-launch-app`; expect a `review-required` capability report for process launching, which a maintainer reviews. Approval is for listing and is not a security review.
+The marketplace's checks are for structure and compatibility, then an Automated Security Baseline (static, never runs the plugin). Findings it looks for are things like download-to-shell, unpinned external git sources, sudoers changes. StartDock runs `gio trash --empty` and `gio open <trash folder>` (argv lists, after a two-step confirmation for the first) and `omarchy-launch-app`; expect a `review-required` capability report for process launching, which a maintainer reviews. Approval is for listing and is not a security review.
 
 ## Ready-to-use entry
 
