@@ -170,20 +170,20 @@ test("layout: the pill and panel keep to the screen, on any screen, and the pane
     }
   }
   const L = A.layout(1920, 1080, GRID);
-  assert.equal(L.icon, 45);
+  assert.equal(L.icon, 41);
   assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
-  assert.ok(Math.abs(L.panelWidth / 1920 - 0.33) < 0.01);
-  assert.ok(Math.abs(L.panelHeight / 1080 - 0.4) < 0.02);
-  assert.equal(A.layout(1280, 800, GRID).icon, 30);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.30) < 0.01);
+  assert.ok(Math.abs(L.panelHeight / 1080 - 0.36) < 0.02);
+  assert.equal(A.layout(1280, 800, GRID).icon, 27);
 });
 
 test("layout: appsScale multiplies the icon (and so the panel) before the clamp; a missing or bad one is 100", () => {
   const base = A.layout(1920, 1080, GRID);
   assert.deepEqual(A.layout(1920, 1080, GRID, 100), base);
   for (const bad of [null, "x", NaN, 0, -5]) assert.deepEqual(A.layout(1920, 1080, GRID, bad), base);
-  assert.equal(A.layout(1920, 1080, GRID, 80).icon, 36);
-  assert.equal(A.layout(1920, 1080, GRID, 130).icon, 59);
-  assert.equal(A.layout(1920, 1080, GRID, 150).icon, GRID.maxIcon);
+  assert.equal(A.layout(1920, 1080, GRID, 80).icon, 32);
+  assert.equal(A.layout(1920, 1080, GRID, 130).icon, 53);
+  assert.equal(A.layout(1920, 1080, GRID, 150).icon, 61);
   assert.equal(A.layout(1920, 1080, GRID, 50).icon, GRID.minIcon);
   assert.ok(A.layout(1920, 1080, GRID, 130).panelWidth > base.panelWidth);
   assert.ok(A.layout(1920, 1080, GRID, 80).panelWidth < base.panelWidth);

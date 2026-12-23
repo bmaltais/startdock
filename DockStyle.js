@@ -155,7 +155,7 @@ var MENU = {
 // screen's width (kept between `minIcon` and `maxIcon` px), `heightShare` the most of the screen's height the pill and panel take.
 var GRID = {
   columns: 7,
-  iconRatio: 0.0235,  // about 45 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
+  iconRatio: 0.02115,  // about 41 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
   minIcon: 24,
   maxIcon: 64,
   heightShare: 0.9,
