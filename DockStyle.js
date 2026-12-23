@@ -155,8 +155,8 @@ var MENU = {
 // screen's width (kept between `minIcon` and `maxIcon` px), `heightShare` the most of the screen's height the pill and panel take.
 var GRID = {
   columns: 7,
-  iconRatio: 0.029,
-  minIcon: 36,
+  iconRatio: 0.0235,  // about 45 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
+  minIcon: 24,
   maxIcon: 64,
   heightShare: 0.9,
   panelRatio: 14,     // the panel's width; its height is panelHeight (4.5 rows), less when the screen is short
@@ -172,7 +172,7 @@ var GRID = {
   chipTop: 0.3,       // the panel's top to the chips
   chipHeight: 0.5,
   chipFont: 0.24,
-  minFont: 11,        // the least a chip's or a label's text is, whatever the screen
+  minFont: 12,        // the least a chip's or a label's text is, whatever the screen
   chipPad: 0.3,       // a chip's side to its text
   chipGap: 0.15,
   gridTop: 0.4,       // the chips' bottom to the first row of icons

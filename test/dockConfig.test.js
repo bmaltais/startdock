@@ -5,7 +5,7 @@ const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, apps: true, trash: true, colorScheme: "theme", displays: "follow", position: "bottom", autohide: false, pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, apps: true, trash: true, colorScheme: "theme", displays: "follow", appsScale: 100, position: "bottom", autohide: false, pins: null });
   }
 });
 
@@ -25,6 +25,18 @@ test("magnify 0 is off, one not above the size is off, a big one is capped", () 
   assert.equal(C.effectiveView({ magnify: 9999 }).magnify, C.MAX_MAGNIFY);
   assert.equal(C.effectiveView({ magnify: "x" }).magnify, 54);
   assert.equal(C.effectiveView({ size: 40 }).magnify, 54);
+});
+
+test("appsScale is a percent from 50 to 150 (100 by default), clamped, and a bad one falls back", () => {
+  assert.equal(C.effectiveView({}).appsScale, 100);
+  assert.equal(C.effectiveView({ appsScale: 80 }).appsScale, 80);
+  assert.equal(C.effectiveView({ appsScale: 50 }).appsScale, 50);
+  assert.equal(C.effectiveView({ appsScale: 150 }).appsScale, 150);
+  assert.equal(C.effectiveView({ appsScale: 10 }).appsScale, C.MIN_APPS_SCALE);
+  assert.equal(C.effectiveView({ appsScale: 900 }).appsScale, C.MAX_APPS_SCALE);
+  assert.equal(C.effectiveView({ appsScale: "big" }).appsScale, 100);
+  assert.equal(C.effectiveView({ appsScale: NaN }).appsScale, 100);
+  assert.equal(C.effectiveView({ appsScale: 99.6 }).appsScale, 100);
 });
 
 test("bounce and indicators are booleans, colorScheme one of three", () => {

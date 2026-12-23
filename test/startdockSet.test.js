@@ -37,11 +37,21 @@ test("sets values, keeps the pins, the other entries and the file mode", () => {
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
 
+test("appsScale is set and reset like the others", () => {
+  const { dir, file } = scratch({ id: ID, pins: ["a"] });
+  try {
+    assert.equal(run(file, "appsScale", "80").code, 0);
+    assert.equal(mine(file).appsScale, 80);
+    assert.equal(run(file, "reset", "appsScale").code, 0);
+    assert.deepEqual(mine(file), { id: ID, pins: ["a"] });
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});
+
 test("a bad value or key is refused and nothing is written", () => {
   const { dir, file } = scratch({ id: ID });
   const before = fs.readFileSync(file, "utf8");
   try {
-    for (const args of [["position", "top"], ["size", "3"], ["magnify", "999"], ["foo", "1"], ["size"], ["size", "40", "displays", "x"]]) {
+    for (const args of [["position", "top"], ["size", "3"], ["magnify", "999"], ["appsScale", "49"], ["appsScale", "151"], ["appsScale", "big"], ["foo", "1"], ["size"], ["size", "40", "displays", "x"]]) {
       const r = run(file, ...args);
       assert.equal(r.code, 1, args.join(" "));
       assert.equal(fs.readFileSync(file, "utf8"), before, args.join(" "));

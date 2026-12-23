@@ -32,7 +32,8 @@ Item {
   readonly property bool searching: DockApps.searching(grid.query)
 
   readonly property var cfg: DockStyle.GRID
-  readonly property var lay: DockApps.layout(grid.width, grid.height, grid.cfg)
+  property int appsScale: 100   // the appsScale setting, percent
+  readonly property var lay: DockApps.layout(grid.width, grid.height, grid.cfg, grid.appsScale)
   // The list is kept until the fade-out has ended.
   readonly property var model: grid.present ? DockApps.model(grid.entries, grid.suggested, grid.category, grid.query, grid.cfg.columns)
     : { chips: [], lead: [], rest: [], flat: [], positions: [] }

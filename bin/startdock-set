@@ -23,6 +23,7 @@ const SPEC = {
   recents: { kind: "bool" },
   apps: { kind: "bool" },
   trash: { kind: "bool" },
+  appsScale: { kind: "int", lo: C.MIN_APPS_SCALE, hi: C.MAX_APPS_SCALE, note: "percent of the Apps panel's default size" },
   autohide: { kind: "bool" },
   colorScheme: { kind: "enum", values: ["theme", "dark", "light"] },
   displays: { kind: "enum", values: ["follow", "all"] },
