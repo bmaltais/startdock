@@ -114,6 +114,42 @@ test("navigate goes from the first row (the dock's apps) into the rest, in the s
   assert.equal(A.navigate(m, 2, "right"), 3);
 });
 
+test("the selection follows its app when the list changes: an app added above it, the dock's apps changing, the app removed", () => {
+  const before = A.model(many, ["a1"], "", "", 5);
+  const at = before.flat.findIndex((e, i) => i > 0 && e.id === "a5");
+  const key = A.keyAt(before, at);
+  assert.equal(key, "rest:a5");
+  assert.equal(A.locate(before, key, at), at);
+  // an app that sorts above it appears: the selection stays on a5
+  const grown = A.model(many.concat([app("a00", "A new one", { categories: ["Utility"] })]), ["a1"], "", "", 5);
+  assert.equal(grown.flat[A.locate(grown, key, at)].id, "a5");
+  assert.equal(A.locate(grown, key, at), at + 1);
+  // the dock's first row grows by one: still a5
+  const lead = A.model(many, ["a1", "a2"], "", "", 5);
+  assert.equal(lead.flat[A.locate(lead, key, at)].id, "a5");
+  // the same app in the first row and in the rest are two selections
+  assert.equal(A.keyAt(before, 0), "lead:a1");
+  assert.equal(before.flat[A.locate(before, "lead:a1", 0)], before.lead[0]);
+  assert.equal(A.locate(before, "rest:a1", 3), before.lead.length + 1);
+  // the app is gone: the position it had, as far as the list reaches
+  const fewer = A.model(many.filter((e) => e.id !== "a5"), ["a1"], "", "", 5);
+  assert.equal(A.locate(fewer, key, at), at);
+  const tiny = A.model(many.slice(0, 2), [], "", "", 5);
+  assert.equal(A.locate(tiny, key, at), 1);
+  assert.equal(A.locate(A.model([], [], "", "", 5), key, at), -1);
+  assert.equal(A.locate(before, "", 3), -1);
+  assert.equal(A.locate(before, key, -1), -1);
+  assert.equal(A.keyAt(before, -1), "");
+});
+
+test("a blank query does not search: the same answer for the model and the panel", () => {
+  assert.equal(A.searching(" "), false);
+  assert.equal(A.searching(""), false);
+  assert.equal(A.searching(" f"), true);
+  const m = A.model(entries, ["foot"], "System", " ", 5);
+  assert.deepEqual(m.rest.map((e) => e.id), ["foot"]);
+});
+
 test("edited: a printable character is added, Backspace removes one, anything else is not an edit", () => {
   assert.equal(A.edited("fo", "", "o"), "foo");
   assert.equal(A.edited("fo", "Backspace", ""), "f");

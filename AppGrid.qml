@@ -27,10 +27,14 @@ Item {
   property string query: ""
   property string category: ""
   property int selected: -1
+  // The selected app as DockApps.keyAt names it: the selection follows the app when the list changes.
+  property string pickedKey: ""
+  readonly property bool searching: DockApps.searching(grid.query)
 
   readonly property var cfg: DockStyle.GRID
   readonly property var lay: DockApps.layout(grid.width, grid.height, grid.cfg)
-  readonly property var model: grid.shown ? DockApps.model(grid.entries, grid.suggested, grid.category, grid.query, grid.cfg.columns)
+  // The list is kept until the fade-out has ended.
+  readonly property var model: grid.present ? DockApps.model(grid.entries, grid.suggested, grid.category, grid.query, grid.cfg.columns)
     : { chips: [], lead: [], rest: [], flat: [], positions: [] }
   // The selection's outline reaches past its icon: the icons start this far down in the scroller, which starts as far up.
   readonly property int inset: Math.max(0, Math.round((grid.lay.outline - grid.lay.icon) / 2))
@@ -60,7 +64,7 @@ Item {
     grid.screen = screen
     grid.query = ""
     grid.category = ""
-    grid.selected = -1
+    grid.select(-1)
     scroller.contentY = 0
     chipRow.contentX = 0
     grid.shown = true
@@ -83,12 +87,17 @@ Item {
   // A chip turned on or off (an empty key: all apps).
   function pick(key) {
     grid.category = key
-    grid.selected = -1
+    grid.select(-1)
     scroller.contentY = 0
   }
 
   // What is listed changed (typing, a chip, new apps): keep the selection on an app that is there.
-  onModelChanged: if (grid.selected >= grid.model.flat.length) grid.selected = grid.model.flat.length - 1
+  onModelChanged: grid.select(DockApps.locate(grid.model, grid.pickedKey, grid.selected))
+
+  function select(index) {
+    grid.selected = index
+    grid.pickedKey = DockApps.keyAt(grid.model, index)
+  }
 
   // Keep the selected app in view.
   function reveal(cell) {
@@ -121,20 +130,20 @@ Item {
       if (event.key === Qt.Key_Escape) {
         if (grid.query) {
           grid.query = ""
-          grid.selected = -1
+          grid.select(-1)
         } else {
           grid.close()
         }
       } else if (direction) {
-        grid.selected = DockApps.navigate(grid.model, grid.selected, direction)
+        grid.select(DockApps.navigate(grid.model, grid.selected, direction))
       } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
         // A held key repeats: only the press itself launches.
-        if (!event.isAutoRepeat) grid.launch(grid.model.flat[grid.selected >= 0 ? grid.selected : (grid.query ? 0 : -1)])
+        if (!event.isAutoRepeat) grid.launch(grid.model.flat[grid.selected >= 0 ? grid.selected : (grid.searching ? 0 : -1)])
       } else if (event.key === Qt.Key_Tab) {
         grid.pick(DockApps.nextChip(grid.model.chips, grid.category))
       } else if (next !== null) {
         grid.query = next
-        grid.selected = next ? 0 : -1
+        grid.select(DockApps.searching(next) ? 0 : -1)
         scroller.contentY = 0
       } else {
         return
@@ -184,6 +193,12 @@ Item {
         color: "transparent"
         border.width: 1
         border.color: grid.paint(grid.tokens.menuEdge)
+      }
+
+      // The pill takes a click without closing the panel.
+      MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
       }
 
       Item {
@@ -298,7 +313,7 @@ Item {
         clip: true
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
-        visible: grid.query === ""
+        visible: !grid.searching
 
         Row {
           id: chips
@@ -340,7 +355,7 @@ Item {
       Flickable {
         id: scroller
         x: grid.lay.pad
-        y: (grid.query === "" ? grid.lay.chipTop + grid.lay.chipHeight + grid.lay.gridTop : grid.lay.chipTop) - grid.inset
+        y: (!grid.searching ? grid.lay.chipTop + grid.lay.chipHeight + grid.lay.gridTop : grid.lay.chipTop) - grid.inset
         width: grid.lay.content
         height: panel.height - y
         contentWidth: width
@@ -400,7 +415,7 @@ Item {
                   x: Math.round((cell.width - grid.lay.icon) / 2)
                   size: grid.lay.icon
                   maxSize: grid.lay.icon
-                  iconSource: grid.resolver ? grid.resolver.source(cell.modelData.icon || "application-x-executable") : ""
+                  iconSource: grid.resolver && cell.modelData.icon ? grid.resolver.source(cell.modelData.icon) : ""
                   letter: DockApps.nameOf(cell.modelData).charAt(0).toUpperCase()
                   letterTop: grid.paint(grid.tokens.letterTop)
                   letterBottom: grid.paint(grid.tokens.letterBottom)

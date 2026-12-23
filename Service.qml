@@ -73,7 +73,10 @@ Item {
     recents: root.recents
     trashFull: trash.full
     onRecentsNoted: function (list) { store.saveRecents(list) }
-    onTilesChanged: menu.checkTiles()
+    onTilesChanged: {
+      menu.checkTiles()
+      root.syncSuggested()
+    }
   }
 
   // ---- which screens have a dock (DockDisplays.qml), and the strips that catch the pointer on the others (DockEdge.qml)
@@ -82,7 +85,7 @@ Item {
     mode: root.view.displays
     position: root.view.position
     autohide: root.view.autohide
-    menuShown: menu.shown
+    menuShown: menu.shown || appsPanel.shown
   }
 
   Variants {
@@ -229,7 +232,16 @@ Item {
   }
 
   // The apps the dock shows, in its order (pinned, running, recent): the panel's Suggestions.
-  readonly property var suggestedIds: dockState.items.filter(function (item) { return item.kind === "app" && !!item.appId }).map(function (item) { return item.appId })
+  // Set again only when the ids change (a new array would rebuild every icon of the panel on any change of the dock).
+  property var suggestedIds: []
+
+  function syncSuggested() {
+    var ids = dockState.items.filter(function (item) { return item.kind === "app" && !!item.appId }).map(function (item) { return item.appId })
+    if (ids.join("|") !== root.suggestedIds.join("|")) root.suggestedIds = ids
+  }
+
+  // The screen the Apps panel is open on (null: closed): that screen's dock stays up under it while auto-hide is on.
+  readonly property var appsScreen: appsPanel.shown ? appsPanel.screen : null
 
   function trashDir() { return DockSystem.trashFilesDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME")) }
 
@@ -295,9 +307,12 @@ Item {
 
   // ---- the Apps panel: a surface of its own, on the screen of the dock whose Apps tile was clicked (AppGrid.qml)
   PanelWindow {
+    id: appsWindow
     screen: appsPanel.screen ?? (Quickshell.screens.length > 0 ? Quickshell.screens[0] : null)
     visible: appsPanel.present
     color: "transparent"
+    // While the panel fades out the surface still covers the screen: it takes no input then.
+    mask: Region { width: appsPanel.shown ? appsWindow.width : 0; height: appsPanel.shown ? appsWindow.height : 0 }
     WlrLayershell.namespace: DockStyle.GRID.namespace
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: appsPanel.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

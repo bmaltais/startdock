@@ -54,6 +54,8 @@ Item {
   readonly property var monitor: Hyprland.monitorFor(panel.screen)
   readonly property bool covered: DockAutohide.covered(panel.tiles.windows, panel.monitor && panel.monitor.activeWorkspace ? panel.monitor.activeWorkspace.id : -1)
   readonly property bool menuHere: panel.dockMenu.shown && panel.dockMenu.screen === panel.screen
+  // The Apps panel is open on this screen: the dock stays, as it does for the menu.
+  readonly property bool appsHere: panel.dock.appsScreen === panel.screen
   readonly property bool tucked: panel.dockDisplays.slidOut(panel.screenName) || (panel.view.autohide && !hide.shown)
   readonly property real tuckBy: DockGeometry.windowHeight(panel.size, panel.view.magnify)
   property real tuck: panel.tucked ? panel.tuckBy : 0
@@ -71,7 +73,7 @@ Item {
     id: hide
     autohide: panel.view.autohide
     near: hit.pointerOn || panel.dockDisplays.edgeNear[panel.screenName] === true
-    keep: panel.dragActive || panel.menuHere
+    keep: panel.dragActive || panel.menuHere || panel.appsHere
     covered: panel.covered
   }
 

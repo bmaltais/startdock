@@ -98,7 +98,7 @@ function model(entries, suggested, category, query, columns) {
   }).map(function (kind) { return { key: kind.key, title: kind.title }; });
   var lead = [];
   var rest;
-  if (String(query || "").trim()) {
+  if (searching(query)) {
     rest = search(entries, query);
   } else if (category) {
     rest = all.filter(function (entry) { return sectionOf(entry) === category; });
@@ -165,6 +165,26 @@ function layout(width, height, G) {
   };
 }
 
+// A selection that survives the list changing (an app starting or closing changes the dock's apps, a new app changes the list): the app's key,
+// "lead:ID" for the first row and "rest:ID" for the rest (an app can be in both), "" for none.
+function keyAt(m, index) {
+  var at = m.flat[index];
+  return at ? (index < m.lead.length ? "lead:" : "rest:") + at.id : "";
+}
+
+// Where the app of `key` is now. When it is gone the position it had (`fallback`) is kept, as far as the list reaches (-1 when the list is empty, or
+// when there was no selection).
+function locate(m, key, fallback) {
+  if (!key || fallback < 0) return -1;
+  for (var i = 0; i < m.flat.length; i++) if (keyAt(m, i) === key) return i;
+  return Math.min(fallback, m.flat.length - 1);
+}
+
+// Whether the text searches: blank text (a lone space) does not.
+function searching(query) {
+  return String(query || "").trim() !== "";
+}
+
 // What typing does to the search text: `key` is "Backspace" or "" and `text` the key's character. A single printable character is added, Backspace
 // takes the last one off; null for any other key (the caller leaves it alone).
 function edited(current, key, text) {
@@ -175,7 +195,7 @@ function edited(current, key, text) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    nameOf: nameOf, score: score, search: search, sectionOf: sectionOf, model: model, nextChip: nextChip, navigate: navigate,
+    nameOf: nameOf, score: score, search: search, sectionOf: sectionOf, model: model, nextChip: nextChip, navigate: navigate, keyAt: keyAt, locate: locate, searching: searching,
     layout: layout, edited: edited, SECTIONS: SECTIONS,
   };
 }
