@@ -75,10 +75,21 @@ test("lookFor follows the setting, else the theme's background", () => {
   assert.equal(S.lookFor("theme", undefined), "dark");
 });
 
-test("the glass rule blurs only this layer, and its bash parses", () => {
-  const { spawnSync } = require("node:child_process");
+test("the glass rule is a plain hyprctl argv that blurs this plugin's two layers only", () => {
   const argv = S.glassRule();
-  assert.equal(argv[0], "bash");
-  assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("blur = true"));
-  assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
+  assert.deepEqual(argv.slice(0, 2), ["hyprctl", "eval"]);
+  assert.ok(argv[2].includes("^omarchy-startdock$") && argv[2].includes("^omarchy-startdock-menu$") && argv[2].includes("blur = true"));
+});
+
+test("indexByKey, centresByKey and restShelf describe the row at rest", () => {
+  const items = [{ kind: "app", key: "a" }, { kind: "sep", key: "s" }, { kind: "app", key: "b" }];
+  assert.deepEqual(G.indexByKey(items), { a: 0, s: 1, b: 2 });
+  const slots = G.restSlots(items, 64, 1000);
+  const centres = G.centresByKey(items, 64, 1000);
+  assert.equal(centres.a, slots[0].a + 32);
+  const shelf = G.restShelf(slots, 64, 1000, 800);
+  assert.equal(shelf.x, slots[0].a - G.SIDE);
+  assert.equal(shelf.y, 800 - G.EDGE - G.shelfHeight(64));
+  assert.equal(shelf.width, slots[2].a + 64 - slots[0].a + G.SIDE * 2);
+  assert.equal(G.restShelf([], 64, 1000, 800).width, G.SIDE * 2);
 });

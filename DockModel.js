@@ -7,6 +7,7 @@
 // whose app cannot be found has a tile of its own, named for its class, with a letter for an icon.
 
 .import "DockRecents.js" as Recents
+.import "DockConfig.js" as Config
 
 // How long a new window may go without a class before it is shown anyway (its class arrives a moment after it).
 var CLASS_WAIT_MS = 3000;
@@ -112,6 +113,8 @@ function buildItems(windows, pins, resolve, byId, shown, opts) {
       kind: "app",
       key: key,
       appId: app ? app.id : null,
+      // Whether its id may be saved as a pin (DockConfig.pinId): an app with an odd id can run and be launched, but not be kept.
+      pinnable: !!app && Config.pinId(app.id) !== null,
       app: app,
       letter: app ? "" : String(letterFrom || "?").charAt(0).toUpperCase(),
       label: app && app.name ? String(app.name) : String(letterFrom || ""),

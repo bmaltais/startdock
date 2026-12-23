@@ -27,7 +27,7 @@ function rows(item, isHidden) {
   var running = windows.length > 0;
   var options = [];
   if (item.appId) {
-    options.push({ kind: "item", label: "Keep in Dock", enabled: true, checked: !!item.pinned, action: { type: "keep" } });
+    options.push({ kind: "item", label: "Keep in Dock", enabled: item.pinnable !== false, checked: !!item.pinned, action: { type: "keep" } });
   }
   if (running) {
     list.push({ kind: "header", label: clip(item.label), enabled: false });
@@ -52,6 +52,29 @@ function rows(item, isHidden) {
   if (options.length > 0) list.push({ kind: "submenu", label: "Options", enabled: true, children: options });
   list.push({ kind: "item", label: "Open", enabled: true, action: { type: "open" } });
   return list;
+}
+
+function normal(address) {
+  var hex = String(address).indexOf("0x") === 0 ? String(address).slice(2) : String(address);
+  return "0x" + hex.toLowerCase();
+}
+
+// The ids of a tile's windows now, as one string: the menu closes when it changes.
+function windowSet(item) {
+  if (!item) return "";
+  return (item.windows || []).map(function (w) { return normal(w.id); }).sort().join(",");
+}
+
+// What a row's action may still do, given the tile as it is now (`item`, null when it is gone): the addresses are cut down to windows the
+// tile still has (Hyprland can give an address again to a window that opens later). null when nothing is left to act on.
+function liveAction(action, item) {
+  if (!action || !item) return null;
+  if (action.type === "open" || action.type === "keep") return action;
+  var live = {};
+  (item.windows || []).forEach(function (w) { live[normal(w.id)] = true; });
+  if (action.type === "focus") return live[normal(action.address)] ? action : null;
+  var kept = (action.addresses || []).filter(function (a) { return live[normal(a)]; });
+  return kept.length > 0 ? Object.assign({}, action, { addresses: kept }) : null;
 }
 
 // Whether the keyboard can land on a row.
@@ -84,5 +107,5 @@ function submenuSide(panelX, panelW, w, screenW, margin) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MAX_LABEL: MAX_LABEL, rows: rows, selectable: selectable, step: step, place: place, submenuSide: submenuSide };
+  module.exports = { MAX_LABEL: MAX_LABEL, windowSet: windowSet, liveAction: liveAction, rows: rows, selectable: selectable, step: step, place: place, submenuSide: submenuSide };
 }

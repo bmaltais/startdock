@@ -5,7 +5,7 @@ const Menu = require("../DockMenu.js");
 const win = (id, title, openedAt, extra) => ({ id, title, openedAt, active: false, ...extra });
 const never = () => false;
 const labels = (rows) => rows.map((r) => (r.kind === "sep" ? "-" : r.label));
-const tile = (extra) => ({ appId: "web", label: "Web", pinned: false, windows: [], ...extra });
+const tile = (extra) => ({ appId: "web", pinnable: true, label: "Web", pinned: false, windows: [], ...extra });
 
 test("a running app: its name, its windows in opening order, Options, Hide, Quit", () => {
   const rows = Menu.rows(tile({ windows: [win("0x2", "Second", 2), win("0x1", "First", 1, { active: true })] }), never);
@@ -81,4 +81,28 @@ test("the panel opens above the tile, centred, and stays on the screen", () => {
 test("a submenu opens to the right unless that leaves the screen", () => {
   assert.equal(Menu.submenuSide(100, 200, 150, 1000, 8), "right");
   assert.equal(Menu.submenuSide(700, 200, 150, 1000, 8), "left");
+});
+
+test("Keep in Dock is off for an app whose id cannot be saved as a pin", () => {
+  const rows = Menu.rows(tile({ pinnable: false, windows: [win("0x1", "A", 1)] }), never);
+  assert.equal(rows.find((r) => r.kind === "submenu").children[0].enabled, false);
+});
+
+test("liveAction cuts the addresses down to the windows the tile has now, whatever their spelling", () => {
+  const now = tile({ windows: [win("55aa", "A", 1), win("0x55BB", "B", 2)] });
+  assert.deepEqual(Menu.liveAction({ type: "quit", addresses: ["0x55aa", "0x55bb", "0x55cc"] }, now), { type: "quit", addresses: ["0x55aa", "0x55bb"] });
+  assert.deepEqual(Menu.liveAction({ type: "focus", address: "0x55aa" }, now), { type: "focus", address: "0x55aa" });
+  assert.equal(Menu.liveAction({ type: "focus", address: "0x55cc" }, now), null);
+  assert.equal(Menu.liveAction({ type: "hide", addresses: ["0x1"] }, now), null);
+  assert.equal(Menu.liveAction({ type: "quit", addresses: ["0x55aa"] }, null), null);
+  assert.deepEqual(Menu.liveAction({ type: "open" }, now), { type: "open" });
+  assert.deepEqual(Menu.liveAction({ type: "keep" }, tile()), { type: "keep" });
+});
+
+test("windowSet changes when a window opens or closes, not with its title or the order", () => {
+  const a = tile({ windows: [win("0x1", "A", 1), win("0x2", "B", 2)] });
+  const b = tile({ windows: [win("0x2", "renamed", 2), win("0x1", "A", 1)] });
+  assert.equal(Menu.windowSet(a), Menu.windowSet(b));
+  assert.notEqual(Menu.windowSet(a), Menu.windowSet(tile({ windows: [win("0x1", "A", 1)] })));
+  assert.equal(Menu.windowSet(null), "");
 });

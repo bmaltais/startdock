@@ -13,6 +13,12 @@ QtObject {
   property var items: []
   property int size: 64
 
+  // The row changed under a drag (the tile's window closed, the dock emptied): call it off.
+  onItemsChanged: {
+    const s = drag.surface
+    if (DockReorder.mustCancel(s.dragPhase, true, true, drag.items, s.dragKey)) drag.end()
+  }
+
   signal pinsChanged(var ids, var before)
   signal runningReordered(var keys)
 

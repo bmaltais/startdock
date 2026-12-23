@@ -1,15 +1,14 @@
-// The right-click menu of a tile (docs/SPEC.md "Menu"): a surface of its own that covers the screen above the windows, so a click anywhere
+// The right-click menu of a tile (docs/SPEC.md "Menu"): the content of a surface of its own that covers the screen above the windows
+// (Service.qml declares the PanelWindow, so qmllint's one "PanelWindow is not creatable" entry stays the only one), so a click anywhere
 // else closes it, with the glass panel (and a submenu beside it) drawn at the tile. The rows and the keyboard rule are DockMenu.js's; the
 // look is DockStyle.MENU's and the theme's accent. Choosing a row says which action it names, the owner runs it.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
-import Quickshell
-import Quickshell.Wayland
 import "DockMenu.js" as DockMenu
 import "DockStyle.js" as DockStyle
 
-PanelWindow {
+Item {
   id: menu
 
   property var tokens: DockStyle.tokens("dark")
@@ -31,17 +30,6 @@ PanelWindow {
   signal dismissed()
 
   visible: menu.shown
-  color: "transparent"
-  WlrLayershell.namespace: DockStyle.MENU.namespace
-  WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: menu.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-  exclusionMode: ExclusionMode.Ignore
-  anchors {
-    left: true
-    right: true
-    bottom: true
-  }
-  implicitHeight: menu.screen ? menu.screen.height : 1080
 
   function paint(token) { return Qt.rgba(token[0] / 255, token[1] / 255, token[2] / 255, token[3]) }
 
@@ -92,16 +80,23 @@ PanelWindow {
   }
 
   // Anywhere outside the panels: close.
+  // The surface covers one screen but holds the keyboard: when the pointer leaves it (for another screen) or the keyboard goes elsewhere,
+  // the menu closes.
   MouseArea {
     anchors.fill: parent
     acceptedButtons: Qt.AllButtons
     onPressed: menu.close()
   }
 
+  HoverHandler {
+    onHoveredChanged: if (!hovered && menu.shown) menu.close()
+  }
+
   FocusScope {
     id: focusKeeper
     anchors.fill: parent
     focus: menu.shown
+    onActiveFocusChanged: if (!focusKeeper.activeFocus) menu.close()
     Keys.onPressed: function (event) {
       if (event.key === Qt.Key_Escape) {
         if (menu.subOpen) menu.subOpen = false
@@ -152,6 +147,12 @@ PanelWindow {
         shadowVerticalOffset: menu.cfg.shadowOffset
         blurMax: 40
       }
+    }
+
+    // The panel itself takes a click anywhere on it (a separator, the padding) without closing the menu.
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.AllButtons
     }
 
     // The light inner line of the rim, inside the dark hairline (the system menu has both).

@@ -112,6 +112,11 @@ function mergePins(pins, before, after) {
   return out;
 }
 
+// The ids in `list` that cannot be saved as a pin (not what pinId keeps): reading a pin list drops them silently, so writing one must refuse.
+function unsavablePins(list) {
+  return list.filter(function (id) { return pinId(id) === null || pinId(id) !== id; });
+}
+
 // The plugin's entry with its `pins` set: every other key (and the id) as it was, so the shell's own writer, which replaces the whole
 // entry, changes nothing else. A copy: `entry` is left alone.
 function entryWithPins(entry, pinList, pluginId) {
@@ -127,6 +132,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     DEFAULT_SIZE: DEFAULT_SIZE, MIN_SIZE: MIN_SIZE, MAX_SIZE: MAX_SIZE, DEFAULT_MAGNIFY: DEFAULT_MAGNIFY, MAX_MAGNIFY: MAX_MAGNIFY,
     DEFAULT_PIN_CANDIDATES: DEFAULT_PIN_CANDIDATES, findPluginEntry: findPluginEntry, effectiveView: effectiveView, pinId: pinId,
-    defaultPins: defaultPins, mergePins: mergePins, entryWithPins: entryWithPins,
+    defaultPins: defaultPins, mergePins: mergePins, unsavablePins: unsavablePins, entryWithPins: entryWithPins,
   };
 }

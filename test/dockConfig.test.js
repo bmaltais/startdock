@@ -77,3 +77,8 @@ test("entryWithPins changes only pins: every other key and the id stay, the inpu
   assert.deepEqual(C.entryWithPins(null, ["a"], "io.x"), { id: "io.x", pins: ["a"] });
   assert.deepEqual(C.entryWithPins([1], [], "io.x"), { id: "io.x", pins: [] });
 });
+
+test("unsavablePins names the ids a pin list read back would silently drop", () => {
+  assert.deepEqual(C.unsavablePins(["a", "org.x.Y", "b c", "../x", "", "foo.desktop"]), ["b c", "../x", "", "foo.desktop"]);
+  assert.deepEqual(C.unsavablePins(["a", "b"]), []);
+});

@@ -45,7 +45,7 @@ function normalizedAll(list) {
 
 function focusWindows(list) {
   var all = normalizedAll(list);
-  return all ? ["bash", "-lc", FOCUS, "bash"].concat(all) : null;
+  return all ? ["bash", "-c", FOCUS, "bash"].concat(all) : null;
 }
 
 // Quit: close each window with Hyprland's own close (the app is asked to, as the window's close button does; never killed).
@@ -53,16 +53,20 @@ var QUIT = "for addr in \"$@\"; do hyprctl dispatch \"hl.dsp.window.close({ wind
 
 function quitWindows(list) {
   var all = normalizedAll(list);
-  return all ? ["bash", "-lc", QUIT, "bash"].concat(all) : null;
+  return all ? ["bash", "-c", QUIT, "bash"].concat(all) : null;
 }
 
 // Hide: what Omarchy's own `omarchy-hyprland-window-minimize` does for a window (tag where it came from, move it to the special workspace
 // "minimized", without following it), for each, then the focus goes back to the workspace the user was on. Omarchy's script is not
 // called: it does nothing when its own dock is turned off, which is the case when StartDock is the dock.
-var HIDE = "ws=$(hyprctl -j activeworkspace | jq -r '.id // empty'); "
+var HIDE = "ws=$(hyprctl -j activeworkspace | jq -r '.id // empty'); clients=$(hyprctl -j clients); "
   + "for addr in \"$@\"; do "
-  + "from=$(hyprctl -j clients | jq -r --arg a \"$addr\" 'first(.[] | select(.address == $a) | .workspace.id) // empty'); "
+  + "from=$(jq -r --arg a \"$addr\" 'first(.[] | select(.address == $a) | .workspace.id) // empty' <<<\"$clients\"); "
   + "case \"$from\" in ''|*[!0-9]*) continue ;; esac; "
+  // An older tag (from an earlier minimise of this window) would leave two, and a restore would not know which workspace to go back to.
+  + "for tag in $(jq -r --arg a \"$addr\" '.[] | select(.address == $a) | (.tags // [])[]' <<<\"$clients\"); do "
+  + "case \"$tag\" in omarchy-minimized-from-\"$from\") ;; omarchy-minimized-from-*[0-9]) "
+  + "hyprctl dispatch \"hl.dsp.window.tag({ tag = \\\"-$tag\\\", window = \\\"address:$addr\\\" })\" >/dev/null ;; esac; done; "
   + "hyprctl dispatch \"hl.dsp.window.tag({ tag = \\\"+omarchy-minimized-from-$from\\\", window = \\\"address:$addr\\\" })\" >/dev/null; "
   + "hyprctl dispatch \"hl.dsp.window.move({ workspace = \\\"special:minimized\\\", follow = false, window = \\\"address:$addr\\\" })\" >/dev/null; "
   + "done; " + NO_WARPS
@@ -70,7 +74,7 @@ var HIDE = "ws=$(hyprctl -j activeworkspace | jq -r '.id // empty'); "
 
 function hideWindows(list) {
   var all = normalizedAll(list);
-  return all ? ["bash", "-lc", HIDE, "bash"].concat(all) : null;
+  return all ? ["bash", "-c", HIDE, "bash"].concat(all) : null;
 }
 
 // Launching an app goes through Omarchy's launcher, as Omarchy's own app grid does: a terminal app through omarchy-launch-tui (it names

@@ -19,6 +19,7 @@ import "DockHyprland.js" as DockHyprland
 import "DockReorder.js" as DockReorder
 import "DockMenu.js" as DockMenu
 import "DockRecents.js" as DockRecents
+import "DockReport.js" as DockReport
 
 Item {
   id: root
@@ -102,6 +103,7 @@ Item {
       }
       dockState.byKey = map
       dockState.items = next.items
+      root.checkMenu()
       // The separators a drag can bring in are always among the keys, so the delegates are not rebuilt in the middle of one.
       for (let sep of ["sep:running", "sep:recent"]) if (!map[sep]) keys.push(sep)
       // The tiles are rebuilt only when the set of tiles changes, so a bounce and an icon load go on through a change of windows.
@@ -207,7 +209,12 @@ Item {
   }
 
   // What a row of the menu asks for (DockMenu.js says which). Windows are named by address; each argv is checked in DockHyprland.js.
-  function runAction(action, item) {
+  function runAction(chosen, tile) {
+    // The tile as it is now, and the action cut down to windows it still has: an address from when the menu opened may have gone, or
+    // been given to another window.
+    var item = tile ? dockState.byKey[tile.key] : null
+    var action = DockMenu.liveAction(chosen, item)
+    if (!action) return
     var argv = null
     if (action.type === "focus") argv = DockHyprland.focusWindow(action.address)
     else if (action.type === "show") argv = DockHyprland.focusWindows(action.addresses)
@@ -225,44 +232,60 @@ Item {
     store.savePins(after, before)
   }
 
-  // `omarchy-shell io.github.bmaltais.startdock layout`: where the shelf and the tiles are, in the surface's pixels (the devkit's `dev layout`).
+  // `omarchy-shell io.github.bmaltais.startdock layout` (the devkit's `dev layout`): where the shelf and tiles are.
   IpcHandler {
     target: "io.github.bmaltais.startdock"
     function layout(): string {
-      var rects = []
-      for (let i = 0; i < dockState.items.length; i++) {
-        const item = dockState.items[i]
-        if (item.kind !== "app") continue
-        const scale = panel.lay.scales[i]
-        rects.push({ key: item.key, label: item.label, section: item.section, running: item.running, dimmed: item.dimmed, bouncing: !!root.bounces[item.key],
-          x: Math.round(panel.lay.centers[i] - root.size * scale / 2), y: Math.round(panel.tileTop + root.size - root.size * scale),
-          width: Math.round(root.size * scale), height: Math.round(root.size * scale), scale: scale })
-      }
-      var seps = []
-      for (let j = 0; j < dockState.items.length; j++) if (dockState.items[j].kind === "sep") seps.push({ key: dockState.items[j].key, x: Math.round(panel.lay.centers[j]) })
-      return JSON.stringify({ screen: { width: panel.width, height: panel.height }, look: root.look, engage: panel.engage,
-        shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, tiles: rects, separators: seps,
-        recents: root.recents, pins: root.visiblePins() })
+      return JSON.stringify(DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
+        screen: { width: panel.width, height: panel.height }, look: root.look, engage: panel.engage,
+        shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() }))
     }
   }
 
   // ---- the right-click menu: a surface of its own (DockMenuView.qml)
   property var menuItem: null
+  property string menuSet: ""
+
+  // The menu closes when its tile's windows are not the ones it was opened for (or the tile has gone).
+  function checkMenu() {
+    if (!menuView.shown || !root.menuItem) return
+    var now = dockState.byKey[root.menuItem.key]
+    if (!now || DockMenu.windowSet(now) !== root.menuSet) menuView.close()
+  }
 
   function openMenu(index) {
     var item = dockState.items[index]
     if (!item || item.kind !== "app") return
     root.menuItem = item
+    root.menuSet = DockMenu.windowSet(item)
     var top = panel.tileTop + root.size - root.size * (panel.lay.scales[index] ?? 1)
     menuView.open(DockMenu.rows(item, dockState.isHidden), panel.lay.centers[index], panel.height - top)
   }
 
-  DockMenuView {
-    id: menuView
+  // The surface holds the menu's content (DockMenuView.qml): the screen's size, above the windows, the keyboard while open.
+  PanelWindow {
+    id: menuWindow
     screen: panel.screen
-    tokens: root.tk
-    accent: Commons.Color.accent
-    onChosen: function (action) { root.runAction(action, root.menuItem) }
+    visible: menuView.shown
+    color: "transparent"
+    WlrLayershell.namespace: DockStyle.MENU.namespace
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: menuView.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    exclusionMode: ExclusionMode.Ignore
+    anchors {
+      left: true
+      right: true
+      bottom: true
+    }
+    implicitHeight: menuWindow.screen ? menuWindow.screen.height : 1080
+
+    DockMenuView {
+      id: menuView
+      anchors.fill: parent
+      tokens: root.tk
+      accent: Commons.Color.accent
+      onChosen: function (action) { root.runAction(action, root.menuItem) }
+    }
   }
 
   // ---- dragging a tile (DockDrag.qml, DockReorder.js)
@@ -300,19 +323,15 @@ Item {
       right: true
     }
 
-    // As tall as the screen, so a tile being dragged can follow the pointer anywhere; only `hit` (the mask) takes input, so windows are
-    // not covered. At the least tall enough for the shelf, the biggest tile, the bounce and the label.
+    // As tall as the screen so a dragged tile can follow the pointer anywhere; only `hit` (the mask) takes input. At the least tall
+    // enough for the shelf, the biggest tile, the bounce and the label.
     implicitHeight: Math.max(DockGeometry.windowHeight(root.size, root.view.magnify), panel.screen ? panel.screen.height : 0)
 
     readonly property int shelfHeight: DockGeometry.shelfHeight(root.size)
     readonly property int tileTop: panel.height - DockGeometry.EDGE - DockGeometry.PADOUT - root.size
     readonly property var slots: DockGeometry.restSlots(dockState.items, root.size, panel.width)
     // Where each tile is in `slots` (by key), for the delegates, which are in a fixed order of their own.
-    readonly property var indexOf: {
-      var map = {}
-      for (let i = 0; i < dockState.items.length; i++) map[dockState.items[i].key] = i
-      return map
-    }
+    readonly property var indexOf: DockGeometry.indexByKey(dockState.items)
 
     // The pointer along the row, in the surface's pixels; kept after it leaves, while the magnification eases out.
     property real along: 0
@@ -338,19 +357,9 @@ Item {
     // The row as it is drawn: while a tile is dragged, as it would be if it were dropped now, at rest.
     readonly property var previewItems: panel.dragActive ? DockReorder.preview(dockState.items, panel.dragKey, panel.dragWhere, panel.dragOff) : dockState.items
     readonly property var previewSlots: DockGeometry.restSlots(panel.previewItems, root.size, panel.width)
-    readonly property var previewCentres: {
-      var map = {}
-      var laid = DockGeometry.restSlots(panel.previewItems, root.size, panel.width)
-      for (let i = 0; i < panel.previewItems.length; i++) map[panel.previewItems[i].key] = laid[i].a + laid[i].w / 2
-      return map
-    }
+    readonly property var previewCentres: DockGeometry.centresByKey(panel.previewItems, root.size, panel.width)
     // The shelf of the row at rest as it is now: how far the pointer is from it decides whether a drop takes a tile off the dock.
-    readonly property var restShelf: {
-      var n = panel.slots.length
-      var first = n ? panel.slots[0].a : panel.width / 2
-      var last = n ? panel.slots[n - 1].a + panel.slots[n - 1].w : panel.width / 2
-      return { x: first - DockGeometry.SIDE, y: panel.height - DockGeometry.EDGE - panel.shelfHeight, width: last - first + DockGeometry.SIDE * 2, height: panel.shelfHeight }
-    }
+    readonly property var restShelf: DockGeometry.restShelf(panel.slots, root.size, panel.width, panel.height)
 
     readonly property var lay: DockMagnify.layout(panel.slots, panel.placed ? panel.along : null, root.size, root.ratio,
       DockGeometry.GAP, panel.engage)
@@ -391,6 +400,12 @@ Item {
 
         onPositionChanged: function (mouse) {
           if (panel.dragPhase === "settle") return
+          // The release went elsewhere (a drag cannot be dropped by a button that is not down): call the drag off.
+          if (DockReorder.mustCancel(panel.dragPhase, mouse.buttons & Qt.LeftButton, panel.visible, dockState.items, panel.dragKey)) {
+            panel.pressIndex = -1
+            dragger.end()
+            return
+          }
           if (panel.pressIndex >= 0 && (mouse.buttons & Qt.LeftButton)) dragger.move(mouse.x + hit.x, mouse.y + hit.y)
           else track(mouse)
         }
@@ -401,7 +416,7 @@ Item {
           track(mouse)
           var at = tileAtPointer(mouse)
           if (mouse.button === Qt.RightButton) {
-            if (at >= 0) root.openMenu(at)
+            if (at >= 0 && DockReorder.menuAllowed(panel.pressIndex, panel.dragActive)) root.openMenu(at)
             return
           }
           panel.pressIndex = at
@@ -426,6 +441,8 @@ Item {
     }
 
     mask: Region { item: hit }
+
+    onVisibleChanged: if (!panel.visible) dragger.end()
 
     // The shelf: tint, edge, top highlight, shadow. Hyprland blurs what is behind it (docs/SPEC.md "Blur").
     Squircle {

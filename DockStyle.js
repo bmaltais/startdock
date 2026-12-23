@@ -109,7 +109,7 @@ function glassRule() {
     return "hl.layer_rule({ name = \"" + name + "\", match = { namespace = \"^" + namespace + "$\" }, blur = true, ignore_alpha = "
       + BLUR_IGNORE_ALPHA + ", no_anim = true, animation = \"none\" })";
   }
-  return ["bash", "-lc", "hyprctl eval '" + rule(GLASS_RULE_NAME, NAMESPACE) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace) + "' >/dev/null"];
+  return ["hyprctl", "eval", rule(GLASS_RULE_NAME, NAMESPACE) + "\n" + rule(MENU_GLASS_RULE_NAME, MENU.namespace)];
 }
 
 if (typeof module !== "undefined" && module.exports) {

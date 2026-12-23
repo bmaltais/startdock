@@ -35,6 +35,17 @@ function clean(list) {
   return out.slice(0, MAX);
 }
 
+// The list once the file has been read: what was noted before that (newest first) comes first, then what the file had; once each, three at most.
+function merge(fresh, stored) {
+  return clean(clean(fresh).concat(clean(stored).filter(function (id) { return clean(fresh).indexOf(id) < 0; }))).slice(0, MAX);
+}
+
+// The folder of the plugin's state: under $XDG_STATE_HOME when that is an absolute path (the XDG rule), else under ~/.local/state.
+function stateDir(xdgStateHome, home) {
+  var base = typeof xdgStateHome === "string" && xdgStateHome.charAt(0) === "/" ? xdgStateHome.replace(/\/+$/, "") : home + "/.local/state";
+  return base + "/omarchy/startdock";
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MAX: MAX, note: note, prune: prune, update: update, clean: clean };
+  module.exports = { MAX: MAX, note: note, prune: prune, update: update, clean: clean, merge: merge, stateDir: stateDir };
 }

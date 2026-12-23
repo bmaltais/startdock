@@ -44,6 +44,28 @@ function restSlots(items, size, span) {
   return slots.map(function (s) { return { a: s.a + origin, w: s.w, sep: s.sep }; });
 }
 
+// The place of each tile (by key) in `items`, and the centre of each at rest in a row centred in `span`.
+function indexByKey(items) {
+  var map = {};
+  for (var i = 0; i < items.length; i++) map[items[i].key] = i;
+  return map;
+}
+
+function centresByKey(items, size, span) {
+  var map = {};
+  var slots = restSlots(items, size, span);
+  for (var i = 0; i < items.length; i++) map[items[i].key] = slots[i].a + slots[i].w / 2;
+  return map;
+}
+
+// The shelf of the row at rest (`slots` from restSlots) in a surface `width` x `height`: { x, y, width, height }.
+function restShelf(slots, size, width, height) {
+  var n = slots.length;
+  var first = n ? slots[0].a : width / 2;
+  var last = n ? slots[n - 1].a + slots[n - 1].w : width / 2;
+  return { x: first - SIDE, y: height - EDGE - shelfHeight(size), width: last - first + SIDE * 2, height: shelfHeight(size) };
+}
+
 // The outline of a rounded rectangle whose corners are continuous, as a superellipse of exponent N over a square of CORNER_REACH times
 // the radius: the curve leaves the straight edge earlier and more gently than a circle's arc, as Apple's corners do. Points go clockwise from the
 // top edge's start, `steps` per corner. A radius too big for the box is cut down to half its shorter side.
@@ -76,6 +98,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     EDGE: EDGE, GAP: GAP, SEP: SEP, PADIN: PADIN, PADOUT: PADOUT, SIDE: SIDE, DOT: DOT, DOT_GAP: DOT_GAP, LABEL_ROOM: LABEL_ROOM,
     RADIUS_FRACTION: RADIUS_FRACTION, clamp: clamp, shelfHeight: shelfHeight, shelfRadius: shelfRadius, windowHeight: windowHeight,
-    restSlots: restSlots, squirclePoints: squirclePoints, dotTop: dotTop,
+    restSlots: restSlots, indexByKey: indexByKey, centresByKey: centresByKey, restShelf: restShelf, squirclePoints: squirclePoints, dotTop: dotTop,
   };
 }

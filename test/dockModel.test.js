@@ -129,3 +129,9 @@ test("the running apps keep the order they were dragged into, new ones come last
   r = M.refresh(r.state, feed([top("a", "foot"), top("b", "web")], { pins: [] }));
   assert.deepEqual(r.state.runOrder, ["app:foot", "app:web"]);
 });
+
+test("a tile is pinnable only when its app id is one a pin can hold", () => {
+  const odd = { id: "bad id", name: "Odd" };
+  const items = M.buildItems([win("a", "web", 1), win("b", "odd", 2)], [], (w) => (w.class === "odd" ? odd : apps[w.class] || null), byId, shown);
+  assert.deepEqual(items.map((i) => i.pinnable), [true, false]);
+});

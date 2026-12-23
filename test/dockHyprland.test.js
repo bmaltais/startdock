@@ -11,7 +11,7 @@ test("normalizedAddress adds 0x to bare hex and refuses anything else", () => {
 
 test("focusWindow passes the address as an argument and its script parses", () => {
   const argv = H.focusWindow("abc123");
-  assert.deepEqual(argv.slice(0, 2), ["bash", "-lc"]);
+  assert.deepEqual(argv.slice(0, 2), ["bash", "-c"]);
   assert.equal(argv[4], "0xabc123");
   assert.ok(!argv[2].includes("abc123"));
   assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
@@ -32,7 +32,7 @@ test("launchApp refuses an id that is not a plain desktop id", () => {
 test("quit, hide and show take addresses as arguments, refuse a bad one anywhere in the list, and their scripts parse", () => {
   for (const make of [H.quitWindows, H.hideWindows, H.focusWindows]) {
     const argv = make(["abc1", "0xdef2"]);
-    assert.deepEqual(argv.slice(0, 2), ["bash", "-lc"]);
+    assert.deepEqual(argv.slice(0, 2), ["bash", "-c"]);
     assert.deepEqual(argv.slice(4), ["0xabc1", "0xdef2"]);
     assert.ok(!argv[2].includes("abc1") && !argv[2].includes("def2"));
     assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
@@ -51,4 +51,9 @@ test("hide moves each window to Omarchy's minimized workspace, tagged with where
   assert.match(H.HIDE, /special:minimized/);
   assert.match(H.HIDE, /omarchy-minimized-from-/);
   assert.match(H.HIDE, /follow = false/);
+});
+
+test("hide takes off an older minimised-from tag before it adds its own, and no action starts a login shell", () => {
+  assert.match(H.HIDE, /"-\$tag/);
+  for (const argv of [H.focusWindows(["abc"]), H.quitWindows(["abc"]), H.hideWindows(["abc"])]) assert.deepEqual(argv.slice(0, 2), ["bash", "-c"]);
 });

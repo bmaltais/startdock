@@ -27,3 +27,17 @@ test("a list read from a file is cleaned: only plain ids, once each, at most thr
   assert.deepEqual(R.clean("nope"), []);
   assert.deepEqual(R.clean(null), []);
 });
+
+test("merge puts what was noted before the file was read first, then the file's, once each, three at most", () => {
+  assert.deepEqual(R.merge(["n"], ["a", "b"]), ["n", "a", "b"]);
+  assert.deepEqual(R.merge(["a"], ["b", "a", "c"]), ["a", "b", "c"]);
+  assert.deepEqual(R.merge(["x", "y"], ["a", "b"]), ["x", "y", "a"]);
+  assert.deepEqual(R.merge([], ["a"]), ["a"]);
+  assert.deepEqual(R.merge(["a"], null), ["a"]);
+});
+
+test("the state folder is under XDG_STATE_HOME only when that is an absolute path", () => {
+  assert.equal(R.stateDir("/s/state", "/home/u"), "/s/state/omarchy/startdock");
+  assert.equal(R.stateDir("/s/state/", "/home/u"), "/s/state/omarchy/startdock");
+  for (const bad of ["", "relative/dir", "~/x", undefined, null]) assert.equal(R.stateDir(bad, "/home/u"), "/home/u/.local/state/omarchy/startdock", String(bad));
+});

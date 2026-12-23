@@ -6,7 +6,7 @@ const G = require("../DockGeometry.js");
 const M = require("../DockModel.js");
 
 const SIZE = 64;
-const app = (id, section, extra) => ({ kind: "app", key: "app:" + id, appId: id, label: id, section, pinned: section === "pinned", windows: [], ...extra });
+const app = (id, section, extra) => ({ kind: "app", key: "app:" + id, appId: id, pinnable: true, label: id, section, pinned: section === "pinned", windows: [], ...extra });
 // pinned a b c | running d e | recent f
 const items = () => M.compose({ pinned: [app("a", "pinned"), app("b", "pinned"), app("c", "pinned")], running: [app("d", "running"), app("e", "running")], recent: [app("f", "recent")] });
 const slots = (list) => G.restSlots(list, SIZE, 1200);
@@ -65,7 +65,7 @@ test("a recent tile dropped among the pinned ones is pinned; elsewhere nothing h
 });
 
 test("a tile with no desktop entry cannot be pinned by a drop", () => {
-  const list = M.compose({ pinned: [app("a", "pinned")], running: [app("x", "running", { appId: null })], recent: [] });
+  const list = M.compose({ pinned: [app("a", "pinned")], running: [app("x", "running", { appId: null, pinnable: false })], recent: [] });
   const where = R.plan(list, slots(list), "app:x", centerOf(list, "app:a") - 30);
   assert.equal(where.section, "running");
 });
@@ -107,4 +107,21 @@ test("the preview shows the row as it would be: the tile in its new place, separ
   assert.deepEqual(keys(R.preview(lonely, "app:e", R.plan(lonely, slots(lonely), "app:e", centerOf(lonely, "app:a") - 1), false)), ["e", "a"]);
   assert.ok(pulled);
   assert.deepEqual(keys(R.preview(list, "app:a", R.plan(list, slots(list), "app:a", 100), true)), ["b", "c", "-", "d", "e", "-", "f"]);
+});
+
+test("a drag is called off, not dropped, when the left button is no longer held, the surface is gone or the tile is gone", () => {
+  const list = items();
+  assert.equal(R.mustCancel("drag", true, true, list, "app:a"), false);
+  assert.equal(R.mustCancel("drag", false, true, list, "app:a"), true);
+  assert.equal(R.mustCancel("drag", true, false, list, "app:a"), true);
+  assert.equal(R.mustCancel("drag", true, true, [], "app:a"), true);
+  assert.equal(R.mustCancel("drag", true, true, list, "app:gone"), true);
+  assert.equal(R.mustCancel("settle", false, false, [], "app:a"), false);
+  assert.equal(R.mustCancel("", false, false, [], ""), false);
+});
+
+test("a right press opens the menu only when no left press or drag is on", () => {
+  assert.equal(R.menuAllowed(-1, false), true);
+  assert.equal(R.menuAllowed(2, false), false);
+  assert.equal(R.menuAllowed(-1, true), false);
 });

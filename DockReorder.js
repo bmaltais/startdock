@@ -27,6 +27,17 @@ function offShelf(x, y, shelf, size) {
   return Math.hypot(dx, dy) > OFF_TILES * size;
 }
 
+// Whether a drag in progress is called off, not dropped: the left button is no longer held (its release went elsewhere), the surface is
+// not on screen, or the tile being dragged is gone from the row. A drop is only ever from a real left release.
+function mustCancel(phase, leftHeld, mapped, items, key) {
+  return phase === "drag" && (!leftHeld || !mapped || !dragged(items, key));
+}
+
+// Whether a right press may open the menu: not while the left button is down on a tile or a drag is on.
+function menuAllowed(pressIndex, dragActive) {
+  return pressIndex < 0 && !dragActive;
+}
+
 // Where the pointer is on the line that divides the pinned section from what follows it, for a tile that is not pinned: the middle of
 // the separator after the last pinned tile, else the end of the last pinned tile; with nothing pinned, the start of the first tile.
 function pinnedDivider(items, slots) {
@@ -50,7 +61,7 @@ function plan(items, slots, key, x) {
   var d = dragged(items, key);
   if (!d) return null;
   var section = d.section;
-  if (section !== "pinned" && d.appId && x < pinnedDivider(items, slots)) section = "pinned";
+  if (section !== "pinned" && d.pinnable && x < pinnedDivider(items, slots)) section = "pinned";
   var index = 0;
   for (var i = 0; i < items.length; i++) {
     if (items[i].kind !== "app" || items[i].key === key || items[i].section !== section) continue;
@@ -113,6 +124,6 @@ function outcome(items, key, where, off) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     THRESHOLD: THRESHOLD, OFF_TILES: OFF_TILES, dragged: dragged, isDrag: isDrag, offShelf: offShelf, pinnedDivider: pinnedDivider,
-    plan: plan, preview: preview, outcome: outcome,
+    mustCancel: mustCancel, menuAllowed: menuAllowed, plan: plan, preview: preview, outcome: outcome,
   };
 }
