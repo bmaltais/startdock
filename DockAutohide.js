@@ -51,9 +51,15 @@ function edgeSpans(width, block) {
   return [{ x: 0, width: from }, { x: to, width: width - to }];
 }
 
+// The rectangle of one piece of the strip ({ x, width } along it, from edgeSpans) inside a strip `width` x `height`: the strip runs along the bottom
+// edge (`vertical` false) or down a side edge (`vertical` true), where along is y.
+function spanRect(vertical, width, height, along) {
+  return vertical ? { x: 0, y: along.x, width: width, height: along.width } : { x: along.x, y: 0, width: along.width, height: height };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     SHOW_DELAY_MS: SHOW_DELAY_MS, HIDE_DELAY_MS: HIDE_DELAY_MS, SLIDE_MS: SLIDE_MS, HOT_EDGE: HOT_EDGE,
-    newState: newState, update: update, wake: wake, covered: covered, edgeSpans: edgeSpans,
+    newState: newState, update: update, wake: wake, covered: covered, edgeSpans: edgeSpans, spanRect: spanRect,
   };
 }

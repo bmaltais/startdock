@@ -1,5 +1,5 @@
-// StartDock's entry point (docs/SPEC.md). One layer-shell surface along the bottom of a screen draws the shelf and its tiles: on the screen the
-// dock is on (`displays` follow) or on each (all); DockDisplays.qml says which.
+// StartDock's entry point (docs/SPEC.md). One layer-shell surface per screen draws the shelf and its tiles, along the bottom, the left or the right
+// edge (`position`): on the screen the dock is on (`displays` follow) or on each (all); DockDisplays.qml says which.
 // The rules are in the JS modules imported below; this file reads the settings and Hyprland's windows, and draws what they decide.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -10,17 +10,15 @@ import Quickshell.Hyprland
 
 import qs.Commons as Commons
 import "DockModel.js" as DockModel
-import "DockGeometry.js" as DockGeometry
-import "DockMagnify.js" as DockMagnify
 import "DockBounce.js" as DockBounce
 import "DockStyle.js" as DockStyle
 import "DockHyprland.js" as DockHyprland
-import "DockReorder.js" as DockReorder
 import "DockMenu.js" as DockMenu
 import "DockRecents.js" as DockRecents
 import "DockReport.js" as DockReport
 import "DockAutohide.js" as DockAutohide
 import "DockScreens.js" as DockScreens
+import "DockPosition.js" as DockPosition
 
 Item {
   id: root
@@ -70,6 +68,7 @@ Item {
   DockDisplays {
     id: displays
     mode: root.view.displays
+    position: root.view.position
     autohide: root.view.autohide
     menuShown: menu.shown
   }
@@ -79,9 +78,11 @@ Item {
     PanelWindow {
       id: strip
       required property var modelData
+      readonly property var corners: DockPosition.stripAnchors(root.view.position)
       screen: strip.modelData
       visible: edge.active
       color: "transparent"
+      implicitWidth: DockAutohide.HOT_EDGE
       implicitHeight: DockAutohide.HOT_EDGE
       mask: edge.mask
       WlrLayershell.namespace: DockStyle.EDGE_NAMESPACE
@@ -89,13 +90,15 @@ Item {
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
       exclusionMode: ExclusionMode.Ignore
       anchors {
-        bottom: true
-        left: true
-        right: true
+        bottom: strip.corners.bottom
+        left: strip.corners.left
+        right: strip.corners.right
+        top: strip.corners.top
       }
       DockEdge {
         id: edge
         anchors.fill: parent
+        vertical: DockPosition.vertical(root.view.position)
         active: displays.edgeActive(strip.modelData.name)
         block: displays.edgeBlock(strip.modelData.name)
         onTouched: displays.edgeEntered(strip.modelData.name)
@@ -197,7 +200,7 @@ Item {
       const panel = root.primary()
       if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), menu: menu.report(), tiles: [] })
       const report = DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
-        screen: { width: panel.width, height: panel.height }, look: root.look, engage: panel.engage,
+        screen: { width: panel.width, height: panel.height }, position: panel.position, look: root.look, engage: panel.engage,
         shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() })
       report.displays = DockScreens.describe(displays.plan)
       report.menu = menu.report()
@@ -212,15 +215,15 @@ Item {
     screen: menu.screen
     visible: menu.shown
     color: "transparent"
-    implicitHeight: menu.screen ? menu.screen.height : 1080
     WlrLayershell.namespace: DockStyle.MENU.namespace
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: menu.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     exclusionMode: ExclusionMode.Ignore
     anchors {
+      top: true
+      bottom: true
       left: true
       right: true
-      bottom: true
     }
     DockMenuHost {
       id: menu
@@ -232,241 +235,46 @@ Item {
     }
   }
 
-  // ---- the surface
-  // One dock per screen in `displays.instanceScreens`. The panel's body keeps its old indentation, so the diff of its drawing stays small.
+  // ---- the docks: one surface per screen in `displays.instanceScreens`, as big as the screen; DockPanel.qml is what is in it
   Variants {
-  model: displays.instanceScreens
+    model: displays.instanceScreens
 
-  PanelWindow {
-    id: panel
+    PanelWindow {
+      id: win
 
-    required property var modelData
-    screen: panel.modelData
-    visible: dockState.items.length > 0
-    color: "transparent"
+      required property var modelData
+      screen: win.modelData
+      visible: dockState.items.length > 0
+      color: "transparent"
 
-    WlrLayershell.namespace: DockStyle.NAMESPACE
-    WlrLayershell.layer: WlrLayer.Top
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-    // No room of its own: windows are not moved for the dock (docs/SPEC.md "Space").
-    exclusionMode: ExclusionMode.Normal
-    exclusiveZone: 0
+      WlrLayershell.namespace: DockStyle.NAMESPACE
+      WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      // No room of its own: windows are not moved for the dock (docs/SPEC.md "Space"). And it ignores the room others keep (a bar on the top edge):
+      // the surface is exactly the screen, so the dock is centred on the screen and the report's pixels are the screen's (a surface pushed below a
+      // bar would be shorter, and a side dock's row would sit off the middle by half the bar's height).
+      exclusionMode: ExclusionMode.Ignore
 
-    anchors {
-      bottom: true
-      left: true
-      right: true
-    }
-
-    // Dragging a tile (DockDrag.qml, DockReorder.js)
-    DockDrag {
-      id: dragger
-      surface: panel
-      tileGhost: dragGhost
-      items: dockState.items
-      size: root.size
-      onPinsChanged: function (ids, before) { store.savePins(ids, before) }
-      onRunningReordered: function (keys) {
-        dockState.model = DockModel.withRunOrder(dockState.model, keys)
-        dockState.refresh()
+      anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
       }
-    }
 
-    // As tall as the screen so a dragged tile can follow the pointer anywhere; only `hit` (the mask) takes input. At the least tall
-    // enough for the shelf, the biggest tile, the bounce and the label.
-    implicitHeight: Math.max(DockGeometry.windowHeight(root.size, root.view.magnify), panel.screen ? panel.screen.height : 0)
+      // Only the shelf's column (and the magnify band while the pointer is on it) takes the pointer; while the dock slides or is hidden, nothing.
+      mask: Region { x: body.input.x; y: body.input.y; width: body.input.width; height: body.input.height }
 
-    // The lengths, in px, derived from the tile size (DockGeometry.measures).
-    readonly property var gm: DockGeometry.measures(root.size)
-    readonly property int shelfHeight: DockGeometry.shelfHeight(root.size)
-    readonly property int tileTop: panel.height - DockGeometry.tileRise(root.size) - root.size
-    readonly property var slots: DockGeometry.restSlots(dockState.items, root.size, panel.width)
-    // Where each tile is in `slots` (by key), for the delegates, which are in a fixed order of their own.
-    readonly property var indexOf: DockGeometry.indexByKey(dockState.items)
-
-    // Auto-hide (DockHide.qml, docs/SPEC.md "Auto-hide"): the dock slides off the screen's edge while it is hidden, or while it leaves for another
-    // screen (follow), by moving the whole content down; a hidden dock takes no input here, its screen's edge strip (DockEdge.qml) does. With
-    // auto-hide on the strip stays all the time, so a pointer resting on the screen's edge never loses the dock.
-    readonly property string screenName: panel.screen ? panel.screen.name : ""
-    readonly property var monitor: Hyprland.monitorFor(panel.screen)
-    readonly property bool covered: DockAutohide.covered(dockState.windows, panel.monitor && panel.monitor.activeWorkspace ? panel.monitor.activeWorkspace.id : -1)
-    readonly property bool menuHere: menu.shown && menu.screen === panel.screen
-    readonly property bool tucked: displays.slidOut(panel.screenName) || (root.view.autohide && !hide.shown)
-    readonly property real tuckBy: DockGeometry.windowHeight(root.size, root.view.magnify)
-    property real tuck: panel.tucked ? panel.tuckBy : 0
-    Behavior on tuck { NumberAnimation { duration: DockAutohide.SLIDE_MS; easing.type: Easing.InOutCubic } }
-    // Whether auto-hide has hidden it: a follow switch from a hidden dock goes at once.
-    readonly property bool hidden: root.view.autohide && !hide.shown
-    onHiddenChanged: displays.setHidden(panel.screenName, panel.hidden)
-    Binding { target: panel.contentItem; property: "y"; value: panel.tuck }
-
-    DockHide {
-      id: hide
-      autohide: root.view.autohide
-      near: area.containsMouse || displays.edgeNear[panel.screenName] === true
-      keep: panel.dragActive || panel.menuHere
-      covered: panel.covered
-    }
-
-    Component.onCompleted: {
-      displays.register(panel.screenName, panel)
-      displays.setHidden(panel.screenName, panel.hidden)
-    }
-    Component.onDestruction: displays.unregister(panel.screenName)
-
-    // The pointer along the row, in the surface's pixels; kept after it leaves, while the magnification eases out.
-    property real along: 0
-    property bool placed: false
-    property bool over: false
-    property real engage: panel.over ? 1 : 0
-    Behavior on engage { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-
-    // A press on a tile, and the drag it may become. dragPhase: "" (none), "drag" (the tile follows the pointer), "settle" (let go, going
-    // to its place or fading out).
-    property int pressIndex: -1
-    property real pressX: 0
-    property real pressY: 0
-    property bool dragActive: false
-    property string dragPhase: ""
-    property string dragKey: ""
-    property real dragX: 0
-    property real dragY: 0
-    property var dragWhere: null
-    property bool dragOff: false
-    property var dragOutcome: null
-
-    // The row as it is drawn: while a tile is dragged, as it would be if it were dropped now, at rest.
-    readonly property var previewItems: panel.dragActive ? DockReorder.preview(dockState.items, panel.dragKey, panel.dragWhere, panel.dragOff) : dockState.items
-    readonly property var previewSlots: DockGeometry.restSlots(panel.previewItems, root.size, panel.width)
-    readonly property var previewCentres: DockGeometry.centresByKey(panel.previewItems, root.size, panel.width)
-    // The shelf of the row at rest as it is now: how far the pointer is from it decides whether a drop takes a tile off the dock.
-    readonly property var restShelf: DockGeometry.restShelf(panel.slots, root.size, panel.width, panel.height)
-
-    readonly property var lay: DockMagnify.layout(panel.slots, panel.placed ? panel.along : null, root.size, root.ratio,
-      panel.gm.gap, panel.engage)
-    readonly property real rowStart: panel.dragActive && panel.previewSlots.length > 0 ? panel.previewSlots[0].a : panel.lay.start
-    readonly property real rowEnd: panel.dragActive && panel.previewSlots.length > 0
-      ? panel.previewSlots[panel.previewSlots.length - 1].a + panel.previewSlots[panel.previewSlots.length - 1].w : panel.lay.end
-    readonly property real shelfX: panel.rowStart - panel.gm.side
-    readonly property real shelfWidth: panel.rowEnd - panel.rowStart + panel.gm.side * 2
-    readonly property real shelfY: panel.height - panel.gm.edge - panel.shelfHeight
-    readonly property int hovered: panel.over ? DockMagnify.tileAt(panel.lay, panel.slots, root.size, panel.gm.gap, panel.along) : -1
-    // How far above the screen edge the biggest tile reaches.
-    readonly property real topReach: DockGeometry.tileRise(root.size) + Math.max(root.size, root.view.magnify) + 4
-
-    // The part of the surface that takes the pointer: the shelf, and while the pointer is on it the room the magnified tiles rise into;
-    // during a drag, all of the surface (the pointer goes where it likes, and a drop off the shelf is somewhere else).
-    Item {
-      id: hit
-      x: panel.dragActive ? 0 : panel.shelfX
-      width: panel.dragActive ? panel.width : panel.shelfWidth
-      height: panel.dragActive ? panel.height : (panel.over ? panel.topReach : panel.shelfHeight + panel.gm.edge)
-      y: panel.height - hit.height
-
-      MouseArea {
-        id: area
+      DockPanel {
+        id: body
         anchors.fill: parent
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-        function track(mouse) {
-          panel.along = mouse.x + hit.x
-          panel.placed = true
-          panel.over = !panel.dragActive && containsMouse && DockMagnify.engaged(panel.along, panel.height - (mouse.y + hit.y),
-            [panel.shelfX, panel.shelfX + panel.shelfWidth], panel.topReach)
-        }
-
-        function tileAtPointer(mouse) {
-          return DockMagnify.tileAt(panel.lay, panel.slots, root.size, panel.gm.gap, mouse.x + hit.x)
-        }
-
-        onPositionChanged: function (mouse) {
-          if (panel.dragPhase === "settle") return
-          // The release went elsewhere (a drag cannot be dropped by a button that is not down): call the drag off.
-          if (DockReorder.mustCancel(panel.dragPhase, mouse.buttons & Qt.LeftButton, panel.visible, dockState.items, panel.dragKey)) {
-            panel.pressIndex = -1
-            dragger.end()
-            return
-          }
-          if (panel.pressIndex >= 0 && (mouse.buttons & Qt.LeftButton)) dragger.move(mouse.x + hit.x, mouse.y + hit.y)
-          else track(mouse)
-        }
-        onEntered: if (!panel.dragActive) panel.over = true
-        onExited: if (!panel.dragActive) panel.over = false
-        onPressed: function (mouse) {
-          if (panel.dragPhase === "settle") return
-          track(mouse)
-          var at = tileAtPointer(mouse)
-          if (mouse.button === Qt.RightButton) {
-            if (at >= 0 && DockReorder.menuAllowed(panel.pressIndex, panel.dragActive)) menu.openFor(panel, at, root.size)
-            return
-          }
-          panel.pressIndex = at
-          panel.pressX = mouse.x + hit.x
-          panel.pressY = mouse.y + hit.y
-        }
-        onReleased: function (mouse) {
-          if (mouse.button !== Qt.LeftButton) return
-          var pressed = panel.pressIndex
-          panel.pressIndex = -1
-          if (panel.dragActive) {
-            dragger.drop()
-            return
-          }
-          if (pressed >= 0 && tileAtPointer(mouse) === pressed) root.activate(dockState.items[pressed])
-        }
-        onCanceled: {
-          panel.pressIndex = -1
-          if (panel.dragActive) dragger.end()
-        }
-      }
-    }
-
-    // While it slides or is hidden the dock takes no input.
-    mask: Region { item: panel.tuck === 0 ? hit : null }
-
-    onVisibleChanged: if (!panel.visible) dragger.end()
-
-    DockShelf {
-      dock: root
-      surface: panel
-    }
-
-    Repeater {
-      model: dockState.keys
-
-      DockSlot {
-        id: slot
-        required property string modelData
+        window: win
         dock: root
-        surface: panel
-        key: slot.modelData
-        item: dockState.byKey[slot.modelData] ?? null
-        onJumped: root.jumped(slot.modelData)
+        tiles: dockState
+        dockDisplays: displays
+        dockMenu: menu
+        dockStore: store
       }
     }
-
-    DockGhost {
-      id: dragGhost
-      dock: root
-      surface: panel
-      item: panel.dragKey !== "" ? dockState.byKey[panel.dragKey] : null
-      onFinished: dragger.commit()
-    }
-
-    HoverLabel {
-      readonly property var item: panel.hovered >= 0 ? dockState.items[panel.hovered] : null
-      wanted: panel.hovered >= 0
-      text: item ? item.label : ""
-      boundsWidth: panel.width
-      pointX: panel.hovered >= 0 ? panel.lay.centers[panel.hovered] : 0
-      // The caret's tip: the chip's gap above the shelf's top, or above the magnified tile's top when that is higher.
-      pointY: Math.min(panel.shelfY, panel.tileTop + root.size - root.size * (panel.hovered >= 0 ? panel.lay.scales[panel.hovered] : 1)) - DockStyle.GEOM.chipGap * root.size
-      size: root.size
-      chipColor: root.paint(root.tk.chip)
-      chipEdge: root.paint(root.tk.chipEdge)
-      textColor: root.paint(root.tk.chipText)
-    }
-  }
   }
 }

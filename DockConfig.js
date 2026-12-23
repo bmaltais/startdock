@@ -2,8 +2,10 @@
 // and via `require` under Node.
 //
 // They live in the plugin's own entry in the shell config's `plugins[]` array: `{ id: "io.github.bmaltais.startdock", size, magnify,
-// bounce, indicators, recents, colorScheme, displays, autohide, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
+// bounce, indicators, recents, colorScheme, displays, position, autohide, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
 // into something unusable falls back to the default.
+
+.import "DockPosition.js" as DockPosition
 
 var DEFAULT_SIZE = 36;
 var MIN_SIZE = 16;
@@ -77,6 +79,7 @@ function effectiveView(entry) {
     recents: booleanOr(source.recents, true),
     colorScheme: SCHEMES.indexOf(source.colorScheme) >= 0 ? source.colorScheme : "theme",
     displays: DISPLAYS.indexOf(source.displays) >= 0 ? source.displays : DISPLAYS[0],
+    position: DockPosition.valid(source.position),
     autohide: booleanOr(source.autohide, false),
     pins: Array.isArray(source.pins) ? pinList(source.pins) : null,
   };

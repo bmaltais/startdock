@@ -4,11 +4,17 @@
 // pointer rests on the bottom edge of another screen for DWELL_MS the dock slides off the screen it is on, and slides in on that one.
 // Another screen has only a thin invisible strip along its bottom edge to catch the pointer (an "edge", drawn by DockEdge.qml).
 //
+// Position (docs/SPEC.md "Position"): with the dock on the left or the right a screen's side edge hosts it only when no other screen is beside
+// that edge, as macOS keeps such a Dock on the leftmost or rightmost display (user reports, docs/FIDELITY.md): the seam between two screens
+// never hosts the dock, only the outer edges do. Bottom: every screen. In `all` mode every screen has a dock, whatever its edge.
+//
 // The state is a plain object, every function returns a new one, and time is passed in (`now`, in ms) so the tests drive a fake clock.
-//   { mode, names, main, current, phase: "idle" | "leaving" | "entering", target, since, dwell: null | { name, since }, hovered: [names] }
+//   { mode, position, names, eligible, main, home, current, phase: "idle" | "leaving" | "entering", target, since, dwell: null | { name, since }, hovered: [names] }
 // `hovered` is every edge strip the pointer is on, so a pointer that arrives during a switch is still noticed when it ends.
 // While the dock is "leaving" the screen it is on, that screen's dock slides out; then `current` becomes the target and its dock, built out
 // of sight, is released one tick later ("entering") so it slides in.
+
+.import "DockPosition.js" as DockPosition
 
 var MODES = ["follow", "all"];
 var DEFAULT_MODE = "follow";
@@ -51,9 +57,45 @@ function onlyListed(flags, listed) {
 // A menu opened on screen `name` ("": it has none) stays open only while that screen is among `names`.
 function menuStays(listed, name) { return name !== "" && has(listed, name); }
 
-function newState(mode, screens) {
+// Whether a screen of `screens` ([{ name, x, y, width, height }]) lies beside the `side` ("left" or "right") edge of `s`: wholly beyond it and
+// sharing some of its height, so a pointer can cross that edge into it.
+function hasNeighbour(s, screens, side) {
+  for (var i = 0; i < screens.length; i++) {
+    var t = screens[i];
+    if (t.name === s.name) continue;
+    var shares = t.y < s.y + (s.height || 0) && s.y < t.y + (t.height || 0);
+    if (shares && (side === "left" ? t.x + (t.width || 0) <= s.x : t.x >= s.x + (s.width || 0))) return true;
+  }
+  return false;
+}
+
+// The names of the screens whose edge at `position` can host the dock: all of them for the bottom, the outer ones for the sides.
+function eligible(position, screens) {
+  if (!DockPosition.vertical(position)) return names(screens);
+  return names(screens.filter(function (s) { return !hasNeighbour(s, screens, position); }));
+}
+
+// Where the dock starts, and falls back to: the main display when its edge can host it, else the outermost eligible screen (the leftmost for
+// the left, the rightmost for the right), the topmost first on a tie.
+function home(position, screens) {
   var main = pickMain(screens);
-  return { mode: validMode(mode), names: names(screens), main: main, current: main, phase: "idle", target: "", since: 0, dwell: null, hovered: [] };
+  var ok = eligible(position, screens);
+  if (has(ok, main) || ok.length === 0) return main;
+  var best = null;
+  for (var i = 0; i < screens.length; i++) {
+    var s = screens[i];
+    if (!has(ok, s.name)) continue;
+    var reach = position === "left" ? -s.x : s.x + (s.width || 0);
+    if (!best || reach > best.reach || (reach === best.reach && s.y < best.y)) best = { name: s.name, reach: reach, y: s.y };
+  }
+  return best.name;
+}
+
+function newState(mode, screens, position) {
+  var pos = DockPosition.valid(position);
+  var start = home(pos, screens);
+  return { mode: validMode(mode), position: pos, names: names(screens), eligible: eligible(pos, screens), main: pickMain(screens), home: start,
+    current: start, phase: "idle", target: "", since: 0, dwell: null, hovered: [] };
 }
 
 function copy(state, changes) {
@@ -63,16 +105,18 @@ function copy(state, changes) {
   return next;
 }
 
-// The screens or the mode changed (a screen was plugged in or out, the setting was edited). A dock whose screen is gone falls back to the
-// main display at once, with nothing half-way: no switch in progress, no dwell. A switch whose target is gone, or any switch once the mode
+// The screens, the mode or the position changed (a screen was plugged in or out, the setting was edited). A dock whose screen is gone, or whose
+// edge can no longer host it, falls back to the home screen (the main display, where its edge can host it) at once, with nothing half-way: no switch in progress, no dwell. A switch whose target is gone, or any switch once the mode
 // is `all`, is dropped; a dwell on a screen that is gone is dropped.
-function reconcile(state, mode, screens) {
+function reconcile(state, mode, screens, position) {
   var list = names(screens);
-  var main = pickMain(screens);
-  var current = has(list, state.current) ? state.current : main;
-  var changes = { mode: validMode(mode), names: list, main: main, current: current,
-    hovered: state.hovered.filter(function (h) { return has(list, h); }) };
-  var reset = current !== state.current || validMode(mode) === "all" || (state.phase === "leaving" && !has(list, state.target));
+  var pos = DockPosition.valid(position);
+  var ok = eligible(pos, screens);
+  var start = home(pos, screens);
+  var current = has(ok, state.current) ? state.current : start;
+  var changes = { mode: validMode(mode), position: pos, names: list, eligible: ok, main: pickMain(screens), home: start, current: current,
+    hovered: state.hovered.filter(function (h) { return has(ok, h); }) };
+  var reset = current !== state.current || validMode(mode) === "all" || (state.phase === "leaving" && !has(ok, state.target));
   if (reset) {
     changes.phase = "idle";
     changes.target = "";
@@ -94,10 +138,10 @@ function slidOut(state, name) {
   return state.mode === "follow" && name === state.current && state.phase !== "idle";
 }
 
-// The screens that need an edge strip for the switch: every other one, in follow mode.
+// The screens that need an edge strip for the switch: every other one whose edge can host the dock, in follow mode.
 function followEdges(state) {
   if (state.mode !== "follow") return [];
-  return state.names.filter(function (name) { return name !== state.current; });
+  return state.eligible.filter(function (name) { return name !== state.current; });
 }
 
 // A dwell starts when the pointer is on the edge of another screen and no switch is going on.
@@ -105,7 +149,7 @@ function settle(state, now) {
   if (state.mode !== "follow" || state.phase !== "idle" || state.dwell) return state;
   for (var i = 0; i < state.hovered.length; i++) {
     var name = state.hovered[i];
-    if (name !== state.current && has(state.names, name)) return copy(state, { dwell: { name: name, since: now } });
+    if (name !== state.current && has(state.eligible, name)) return copy(state, { dwell: { name: name, since: now } });
   }
   return state;
 }
@@ -150,13 +194,13 @@ function wake(state, now) {
 
 // What the `layout` report says of the screens: the mode, where the dock is, which screens have one.
 function describe(state) {
-  return { mode: state.mode, main: state.main, current: state.current, phase: state.phase, screens: state.names, instances: instances(state), edges: followEdges(state) };
+  return { mode: state.mode, position: state.position, main: state.main, home: state.home, current: state.current, phase: state.phase, screens: state.names, eligible: state.eligible, instances: instances(state), edges: followEdges(state) };
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     MODES: MODES, DEFAULT_MODE: DEFAULT_MODE, DWELL_MS: DWELL_MS, ENTER_MS: ENTER_MS, SLIDE_MS: SLIDE_MS, validMode: validMode,
-    pickMain: pickMain, newState: newState, reconcile: reconcile, instances: instances, slidOut: slidOut, followEdges: followEdges,
+    pickMain: pickMain, eligible: eligible, home: home, hasNeighbour: hasNeighbour, newState: newState, reconcile: reconcile, instances: instances, slidOut: slidOut, followEdges: followEdges,
     touch: touch, leave: leave, tick: tick, wake: wake, describe: describe, has: has, names: names, menuStays: menuStays, onlyListed: onlyListed,
   };
 }

@@ -79,6 +79,15 @@ function restShelf(slots, size, width, height) {
   return { x: first - m.side, y: height - m.edge - shelfHeight(size), width: last - first + m.side * 2, height: shelfHeight(size) };
 }
 
+// The part of the frame (`span` along the row, `depth` from its far side to the screen's edge) that takes the pointer, { x, y, width, height }:
+// the shelf and the gap to the edge; while the pointer is on it (`over`) also the room the magnified tiles rise into (`topReach`); during a drag
+// all of the frame (a drop off the shelf is somewhere else). The surface's input region, so a side dock's is a column and nothing else.
+function hitRect(span, depth, shelfX, shelfWidth, size, topReach, over, dragging) {
+  if (dragging) return { x: 0, y: 0, width: span, height: depth };
+  var height = over ? topReach : shelfHeight(size) + measures(size).edge;
+  return { x: shelfX, y: depth - height, width: shelfWidth, height: height };
+}
+
 // The outline of a rounded rectangle whose corners are continuous, as a superellipse of exponent `cornerN` over a square of `cornerReach` times
 // the radius: the curve leaves the straight edge earlier and more gently than a circle's arc, as Apple's corners do. Points go clockwise from the
 // top edge's start, `steps` per corner. A radius too big for the box is cut down to half its shorter side.
@@ -107,7 +116,7 @@ function dotTop(size) { var m = measures(size); return shelfHeight(size) - m.dot
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     LABEL_ROOM: LABEL_ROOM, clamp: clamp, measures: measures, gap: gap, shelfHeight: shelfHeight, shelfRadius: shelfRadius, tileRise: tileRise,
-    windowHeight: windowHeight, restSlots: restSlots, indexByKey: indexByKey, centresByKey: centresByKey, restShelf: restShelf,
+    windowHeight: windowHeight, restSlots: restSlots, indexByKey: indexByKey, centresByKey: centresByKey, restShelf: restShelf, hitRect: hitRect,
     squirclePoints: squirclePoints, dotTop: dotTop,
   };
 }

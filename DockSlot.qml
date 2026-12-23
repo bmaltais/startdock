@@ -54,6 +54,7 @@ Item {
     x: slot.center - slot.dock.size / 2
     y: slot.surface.tileTop
     size: slot.dock.size
+    position: slot.surface.position
     maxSize: Math.max(slot.dock.size, slot.dock.view.magnify)
     magnification: slot.at >= 0 ? (slot.surface.lay.scales[slot.at] ?? 1) : 1
     iconSource: slot.item ? slot.dock.iconFor(slot.item) : ""

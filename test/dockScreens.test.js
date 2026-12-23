@@ -1,3 +1,4 @@
+require("./qmlimport.js");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../DockScreens.js");
@@ -136,7 +137,7 @@ test("the setting changes while running: all drops a switch in progress; back to
 });
 
 test("describe says the mode, the screens and where the dock is", () => {
-  assert.deepEqual(S.describe(S.newState("follow", two)), { mode: "follow", main: "DP-1", current: "DP-1", phase: "idle", screens: ["DP-2", "DP-1"], instances: ["DP-1"], edges: ["DP-2"] });
+  assert.deepEqual(S.describe(S.newState("follow", two)), { mode: "follow", position: "bottom", main: "DP-1", home: "DP-1", current: "DP-1", phase: "idle", screens: ["DP-2", "DP-1"], eligible: ["DP-2", "DP-1"], instances: ["DP-1"], edges: ["DP-2"] });
 });
 
 test("the two slide times agree", () => {
@@ -154,4 +155,75 @@ test("the strips the pointer is on are cut down to the screens that are listed",
   assert.deepEqual(S.onlyListed({ "DP-1": true, "DP-2": true }, ["DP-1"]), { "DP-1": true });
   assert.deepEqual(S.onlyListed({ "DP-2": true }, ["DP-1"]), {});
   assert.deepEqual(S.onlyListed({}, ["DP-1"]), {});
+});
+
+// ---- position: a left or right dock is on an outer edge only (the seam between two screens never hosts it)
+const row = [scr("L", 0, 0), scr("M", 1920, 0), scr("R", 3840, 0)];            // three side by side; the main display (origin) is the left one
+const rowMid = [scr("L", -1920, 0), scr("M", 0, 0), scr("R", 1920, 0)];        // the main display is in the middle
+const stack = [scr("T", 0, 0), scr("B", 0, 1080)];                              // one above the other: both side edges are outer
+
+test("eligible: every screen for the bottom, only the outer edges for the left and right", () => {
+  assert.deepEqual(S.eligible("bottom", row), ["L", "M", "R"]);
+  assert.deepEqual(S.eligible("left", row), ["L"]);
+  assert.deepEqual(S.eligible("right", row), ["R"]);
+  assert.deepEqual(S.eligible("left", stack), ["T", "B"]);
+  assert.deepEqual(S.eligible("right", stack), ["T", "B"]);
+  assert.deepEqual(S.eligible("left", [scr("A", 0, 0)]), ["A"]);
+  // a screen beside only part of the edge is still a seam; one that shares none of its height is not
+  assert.deepEqual(S.eligible("left", [scr("A", 0, 0), { name: "B", x: 1920, y: 500, width: 1920, height: 1080 }]), ["A"]);
+  assert.deepEqual(S.eligible("left", [scr("A", 0, 0), { name: "B", x: 1920, y: 1080, width: 1920, height: 1080 }]), ["A", "B"]);
+});
+
+test("home: the main display when its edge can host the dock, else the leftmost (left) or rightmost (right) screen", () => {
+  assert.equal(S.home("bottom", rowMid), "M");
+  assert.equal(S.home("left", row), "L");
+  assert.equal(S.home("right", row), "R");
+  assert.equal(S.home("left", rowMid), "L");
+  assert.equal(S.home("right", rowMid), "R");
+  assert.equal(S.home("left", stack), "T");
+  assert.equal(S.home("right", [scr("A", 0, 0)]), "A");
+});
+
+test("follow with a side dock: strips on the other outer edges only, never on a seam; the dock starts at home", () => {
+  const left = S.newState("follow", rowMid, "left");
+  assert.equal(left.current, "L");
+  assert.deepEqual(S.followEdges(left), []);
+  assert.deepEqual(S.followEdges(S.newState("follow", stack, "right")), ["B"]);
+  assert.deepEqual(S.followEdges(S.newState("follow", rowMid, "bottom")), ["L", "R"]);
+  // a pointer on a seam edge starts nothing
+  assert.equal(S.touch(left, "M", 0).dwell, null);
+});
+
+test("follow with a side dock between stacked screens: the pointer on the other screen's side edge moves it, as at the bottom", () => {
+  let st = S.newState("follow", stack, "left");
+  assert.equal(st.current, "T");
+  st = S.touch(st, "B", 1000);
+  st = S.tick(st, 1000 + S.DWELL_MS, { hidden: false, busy: false });
+  assert.equal(st.phase, "leaving");
+  st = S.tick(st, 1000 + S.DWELL_MS + S.SLIDE_MS, { hidden: false, busy: false });
+  assert.equal(st.current, "B");
+});
+
+test("a change of position moves a dock off an edge that cannot host it, with nothing half-way; `all` is a dock on every screen", () => {
+  let st = S.newState("follow", row, "bottom");
+  st = S.reconcile(st, "follow", row, "bottom");
+  st = S.touch(st, "M", 0);
+  st = S.reconcile(st, "follow", row, "right");
+  assert.equal(st.current, "R");
+  assert.equal(st.dwell, null);
+  assert.equal(st.phase, "idle");
+  assert.deepEqual(st.hovered, []);
+  assert.deepEqual(S.instances(S.reconcile(st, "all", row, "left")), ["L", "M", "R"]);
+  // the dock is on a screen that stays eligible: it stays
+  const onL = S.reconcile(S.newState("follow", row, "bottom"), "follow", row, "left");
+  assert.equal(onL.current, "L");
+});
+
+test("a screen unplugged under a side dock: it falls back to the home screen of that position", () => {
+  let st = S.newState("follow", stack, "right");
+  st = S.reconcile(st, "follow", [scr("B", 0, 1080)], "right");
+  assert.equal(st.current, "B");
+  // a screen plugged in beside the dock's screen: its edge is now a seam, the dock goes to the new outer one
+  const plugged = S.reconcile(S.newState("follow", [scr("A", 0, 0)], "left"), "follow", [scr("A", 0, 0), scr("Z", -1920, 0)], "left");
+  assert.equal(plugged.current, "Z");
 });

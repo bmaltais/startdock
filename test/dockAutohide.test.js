@@ -83,3 +83,10 @@ test("the edge strip leaves the span the dock covers to the dock, and keeps the 
   assert.deepEqual(A.edgeSpans(1000, { x: -50, width: 200 }), [{ x: 0, width: 0 }, { x: 150, width: 850 }]);
   assert.deepEqual(A.edgeSpans(1000, { x: 900, width: 400 }), [{ x: 0, width: 900 }, { x: 1000, width: 0 }]);
 });
+
+test("a piece of the edge strip is a rectangle along the bottom, or down a side edge", () => {
+  const along = { x: 100, width: 40 };
+  assert.deepEqual(A.spanRect(false, 1280, 1, along), { x: 100, y: 0, width: 40, height: 1 });
+  assert.deepEqual(A.spanRect(true, 1, 800, along), { x: 0, y: 100, width: 1, height: 40 });
+  assert.deepEqual(A.spanRect(true, 1, 800, { x: 800, width: 0 }), { x: 0, y: 800, width: 1, height: 0 });
+});

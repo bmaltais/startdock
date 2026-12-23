@@ -4,6 +4,7 @@
 import QtQuick
 import Quickshell
 import "DockMenu.js" as DockMenu
+import "DockPosition.js" as DockPosition
 import "DockScreens.js" as DockScreens
 import "DockStyle.js" as DockStyle
 
@@ -30,15 +31,18 @@ Item {
   // The menu as `layout` reports it.
   function report() { return { shown: host.shown, screen: host.shown && host.openedOn ? host.openedOn.name : "" } }
 
-  // Opened from the dock `panel` (its screen and row) on the tile at `index`, tiles of `size` px.
+  // Opened from the dock `panel` (its screen, position and row) on the tile at `index`, tiles of `size` px.
   function openFor(panel, index, size) {
     const item = host.tiles.items[index]
     if (!item || item.kind !== "app") return
     host.openedOn = panel.screen
     host.tile = item
     host.windowSet = DockMenu.windowSet(item)
-    const top = panel.tileTop + size - size * (panel.lay.scales[index] ?? 1)
-    view.open(DockMenu.rows(item, host.tiles.isHidden), panel.lay.centers[index], panel.height - top)
+    // The tile as it is on the screen (magnified, in the screen's pixels): the dock's rows and columns are in its frame (DockPosition.js).
+    const side = size * (panel.lay.scales[index] ?? 1)
+    const box = DockPosition.rectToScreen(panel.position, panel.width, panel.height,
+      { x: panel.lay.centers[index] - side / 2, y: panel.tileTop + size - side, width: side, height: side })
+    view.open(DockMenu.rows(item, host.tiles.isHidden), panel.position, box)
   }
 
   // The tiles changed: close when this tile's windows are not the ones the menu was opened for (or the tile has gone).

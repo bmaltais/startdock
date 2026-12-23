@@ -9,6 +9,8 @@
 // A row: { kind: "header" | "window" | "item" | "submenu" | "sep", label, enabled, checked, marker, action, children }. `marker` is
 // "check" (the window in front) or "diamond" (a window that is hidden), as the real Dock marks them.
 
+.import "DockPosition.js" as DockPosition
+
 var MAX_LABEL = 60;
 
 function clip(text) {
@@ -94,11 +96,15 @@ function step(list, from, dir) {
   return -1;
 }
 
-// Where the panel of size `w` x `h` goes for a tile whose centre is at `centerX` and whose top is `tileTop`, in a surface `screenW` wide:
-// above the tile, centred on it, kept `margin` inside the screen. { x, y } is the panel's top-left; y may not go above `margin`.
-function place(centerX, tileTop, w, h, screenW, margin, gap) {
-  var x = Math.min(Math.max(centerX - w / 2, margin), Math.max(margin, screenW - w - margin));
-  return { x: x, y: Math.max(margin, tileTop - gap - h) };
+// Where the panel of size `w` x `h` goes for a tile whose box on the screen is `tile` ({ x, y, width, height }, as magnified), in a surface of
+// `screen` ({ width, height }), for a dock at `position`: on the side of the tile away from the dock's edge (above it, or beside it), `gap` from
+// it, centred on it along the row, kept `margin` inside the screen. { x, y } is the panel's top-left.
+function place(position, tile, w, h, screen, margin, gap) {
+  var side = DockPosition.inward(position);
+  var x = side === "right" ? tile.x + tile.width + gap : side === "left" ? tile.x - gap - w : tile.x + tile.width / 2 - w / 2;
+  var y = side === "up" ? tile.y - gap - h : tile.y + tile.height / 2 - h / 2;
+  return { x: Math.min(Math.max(x, margin), Math.max(margin, screen.width - w - margin)),
+           y: Math.min(Math.max(y, margin), Math.max(margin, screen.height - h - margin)) };
 }
 
 // Which side a submenu of width `w` opens on, from the panel's x and width in a surface `screenW` wide: "right" unless it would not fit.

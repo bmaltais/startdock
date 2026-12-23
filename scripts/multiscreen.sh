@@ -25,6 +25,9 @@ build_cfg() {
 }
 
 # ---- check: the screen logic, end to end, on two screens. Asserts on the dock's own report (`dev layout`).
+# swaymsg in the harness's own sway (its socket is in `dev env`), never another.
+sway() { ( eval "$("$dev" env)"; swaymsg "$@" ); }
+focused() { sway -t get_tree | jq -r '[.. | objects | select(.focused? == true) | .app_id] | .[0]'; }
 fails=0
 layout() { "$dev" layout; }
 # wait_for DESCRIPTION JQ_TEST [SECONDS]: poll the report until the jq test is true.
@@ -91,9 +94,116 @@ check() {
   wait_for "edge: a right click on the bottom row, on a tile, reaches the dock (not the strip over it)" '.menu.shown == true' 4
   "$dev" press 640 300
   wait_for "edge: and a click elsewhere closes the menu" '.menu.shown == false' 4
+  check_side left
+  check_side right
+  check_stacked
   "$dev" seed '{}' >/dev/null
   echo "multiscreen check: $((fails)) failed"
   return $((fails > 0))
+}
+
+# ---- check_side POSITION: the dock on the left or right edge, end to end. Two screens side by side (HEADLESS-1 at 0,0 and HEADLESS-2 at 1280,0).
+# `x0` is the x of the screen the dock is on in the layout, `edge` the x of its outer column in it.
+windows() { sway -t get_tree | jq -c '[.. | objects | select(.app_id? != null and .pid? != null) | {app_id, x: .rect.x, y: .rect.y, w: .rect.width, h: .rect.height}]'; }
+# probe_focus DESCRIPTION open|blocked X Y: the pointer goes to another window first, then to X,Y (layout pixels). `open`: the window at X,Y
+# takes the focus (the surface of the dock does not stand in its way); `blocked`: the focus stays where it was (the dock has the pointer).
+probe_focus() {
+  local what=$1 mode=$2 x=$3 y=$4 target neutral end=$((SECONDS + 3)) got=""
+  target=$(windows | jq -r --argjson x "$x" --argjson y "$y" '[.[] | select(.x <= $x and $x < .x + .w and .y <= $y and $y < .y + .h)] | .[0].app_id // ""')
+  neutral=$(windows | jq -c --argjson x "$x" --argjson y "$y" '[.[] | select((.x <= $x and $x < .x + .w and .y <= $y and $y < .y + .h) | not)] | (map(select(.app_id | startswith("side-"))) + .) | .[0] // empty')
+  if [[ -z $target || -z $neutral ]]; then echo "  FAIL  $what (no window at $x,$y, or no other window)"; fails=$((fails + 1)); return; fi
+  "$dev" at "$(jq -r '.x + .w / 2 | floor' <<<"$neutral")" "$(jq -r '.y + .h / 2 | floor' <<<"$neutral")"; sleep 0.5
+  "$dev" at "$x" "$y"
+  if [[ $mode == blocked ]]; then
+    sleep 1
+    got=$(focused)
+    [[ $got == "$(jq -r .app_id <<<"$neutral")" ]] && { echo "  ok    $what"; return 0; }
+    echo "  FAIL  $what (focus moved to $got)"; fails=$((fails + 1)); return
+  fi
+  while ((SECONDS <= end)); do
+    got=$(focused)
+    [[ $got == "$target" ]] && { echo "  ok    $what"; return 0; }
+    sleep 0.2
+  done
+  echo "  FAIL  $what (focus is on $got, not $target)"
+  fails=$((fails + 1))
+}
+check_side() {
+  local pos=$1 home other x0 edge dir
+  echo "multiscreen check: a $pos dock"
+  "$dev" seed "{\"position\":\"$pos\",\"displays\":\"follow\",\"autohide\":false}" >/dev/null
+  home=$(layout | jq -r .displays.main)
+  other=$(layout | jq -r '.displays.screens[] | select(. != "'"$home"'")')
+  # macOS keeps a left Dock on the leftmost display and a right Dock on the rightmost: the seam between the two screens never hosts it
+  if [[ $pos == left ]]; then x0=0; edge=0; else home=$other; x0=1280; edge=1279; fi
+  wait_for "$pos: the dock is on the screen whose outer edge it is, with no edge strip on the seam" ".displays | .position == \"$pos\" and .current == \"$home\" and .edges == [] and .eligible == [\"$home\"]" 5
+  if [[ $pos == left ]]; then
+    wait_for "$pos: the shelf is a column standing on the left edge, the tiles in it top to bottom" '.shelf.x < 10 and .shelf.height > .shelf.width and (.tiles | length) > 1 and .tiles[0].y < .tiles[1].y and .tiles[0].x == .tiles[1].x'
+  else
+    wait_for "$pos: the shelf is a column standing on the right edge, the tiles in it top to bottom" '.shelf.x + .shelf.width > 1270 and .shelf.height > .shelf.width and (.tiles | length) > 1 and .tiles[0].y < .tiles[1].y and .tiles[0].x == .tiles[1].x'
+  fi
+  local tile ty tx
+  tile=$(layout | jq -c '.tiles[1] | {x: (.x + .width / 2 | floor), y: (.y + .height / 2 | floor)}')
+  tx=$(jq -r .x <<<"$tile"); ty=$(jq -r .y <<<"$tile")
+  "$dev" at "$((x0 + tx))" "$ty"
+  wait_for "$pos: the pointer on a tile magnifies the column, toward the middle of the screen" '.engage == 1 and (.tiles | map(.width) | max) > 36' 3
+  "$dev" at "$((x0 + 640))" 100
+  # the surface covers the screen but takes input only on the shelf's column: a window next to it gets the pointer (and the focus)
+  sway "focus output $home" >/dev/null
+  "$dev" run foot -a "side-a-$pos" sleep 300 >/dev/null 2>&1
+  "$dev" run foot -a "side-b-$pos" sleep 300 >/dev/null 2>&1
+  sleep 1.5
+  if [[ $pos == left ]]; then
+    probe_focus "$pos: next to the column a window takes the pointer (the surface does not block it)" open 300 600
+    probe_focus "$pos: above the column too" open 30 100
+    probe_focus "$pos: and a pixel past its edge" open 70 "$ty"
+    probe_focus "$pos: on the column the dock has it (the window does not)" blocked 35 "$ty"
+  else
+    probe_focus "$pos: next to the column a window takes the pointer (the surface does not block it)" open 2200 600
+    probe_focus "$pos: below the column too" open 2550 700
+    probe_focus "$pos: and a pixel past its edge" open 2200 "$ty"
+    probe_focus "$pos: on the column the dock has it (the window does not)" blocked 2525 "$ty"
+  fi
+  sway "[app_id=side-a-$pos] kill" >/dev/null; sway "[app_id=side-b-$pos] kill" >/dev/null
+  # follow: the seam is never an edge for the dock: the pointer pushed against it moves nothing
+  if [[ $pos == left ]]; then "$dev" at 1280 400; else "$dev" at 1279 400; fi
+  sleep 0.8
+  wait_for "$pos: the pointer on the seam between the screens does not move the dock" ".displays | .current == \"$home\" and .phase == \"idle\" and .edges == []" 3
+  "$dev" seed "{\"position\":\"$pos\",\"displays\":\"all\"}" >/dev/null
+  wait_for "$pos, all: a dock on each screen, the seam included" '.displays | .mode == "all" and (.instances | length) == 2' 4
+  "$dev" seed "{\"position\":\"$pos\",\"displays\":\"follow\",\"autohide\":true}" >/dev/null
+  "$dev" at "$((x0 + 640))" 100
+  wait_for "$pos, auto-hide: slid out toward its edge" '.autohide | .enabled and .hidden and .tuck > 100' 5
+  "$dev" at "$((x0 + edge))" 100
+  wait_for "$pos, auto-hide: the pointer on the screen's $pos edge brings it back" '.autohide | .hidden == false and .tuck == 0' 5
+  "$dev" at "$((x0 + edge))" "$ty"
+  sleep 0.6
+  "$dev" rpress "$((x0 + edge))" "$ty"
+  wait_for "$pos, auto-hide: a right click on the edge column, on a tile, reaches the dock (not the strip over it)" '.menu.shown == true' 4
+  "$dev" press "$((x0 + 640))" 100
+  wait_for "$pos, auto-hide: and a click elsewhere closes the menu" '.menu.shown == false' 4
+  "$dev" seed '{"position":"bottom","autohide":false}' >/dev/null
+}
+
+# ---- check_stacked: with the screens one above the other both side edges are outer ones, so a left dock follows the pointer from one to the other.
+check_stacked() {
+  echo "multiscreen check: a left dock on two stacked screens"
+  local other
+  other=$(layout | jq -r '.displays.screens[] | select(. != "'"$(layout | jq -r .displays.main)"'")')
+  sway "output $other position 0 800" >/dev/null
+  "$dev" seed '{"position":"left","displays":"follow","autohide":false}' >/dev/null
+  wait_for "stacked: both left edges are outer ones, so both can host the dock, and the screen without it has an edge strip" '.displays | .position == "left" and (.eligible | length) == 2 and (.edges | length) == 1' 5
+  # the dock is on one of the screens (it stays where it was): the pointer goes to the left edge of the other, then back
+  local here there_y here_y
+  here=$(layout | jq -r .displays.current)
+  if [[ $here == "$(layout | jq -r .displays.main)" ]]; then there_y=1200; here_y=400; else there_y=400; here_y=1200; fi
+  "$dev" at 640 "$here_y"
+  "$dev" at 0 "$there_y"
+  wait_for "stacked: the pointer on the other screen's left edge moves the dock there" ".displays | .current != \"$here\" and .phase == \"idle\"" 5
+  "$dev" at 0 "$here_y"
+  wait_for "stacked: and back" ".displays | .current == \"$here\" and .phase == \"idle\"" 5
+  sway "output $other position 1280 0" >/dev/null
+  "$dev" seed '{"position":"bottom"}' >/dev/null
 }
 
 case ${1:-} in

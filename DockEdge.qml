@@ -1,5 +1,5 @@
-// What a thin strip of input along the bottom edge of one screen does (docs/SPEC.md "Displays", "Auto-hide"); Service.qml holds its PanelWindow
-// (layer Top, namespace DockStyle.EDGE_NAMESPACE, DockAutohide.HOT_EDGE px tall) and this fills it. Nothing is drawn: it says when the pointer
+// What a thin strip of input along the dock's edge of one screen (the bottom, the left or the right) does (docs/SPEC.md "Displays", "Auto-hide"); Service.qml holds its PanelWindow
+// (layer Top, namespace DockStyle.EDGE_NAMESPACE, DockAutohide.HOT_EDGE px thick) and this fills it. Nothing is drawn: it says when the pointer
 // reaches the edge. The strip stands on every screen the dock is not on (follow mode: the dock moves to the screen the pointer rests on) and on a
 // screen whose dock is auto-hidden (the pointer on the edge brings it back). The owner decides what a touch means (DockDisplays.qml).
 import QtQuick
@@ -13,27 +13,34 @@ Item {
   // would take the clicks that are the dock's own. The window takes `mask` as its input region.
   property bool active: false
   property var block: null
-  readonly property var spans: DockAutohide.edgeSpans(edge.width, edge.block)
+  // The strip runs down a side edge (the dock is on the left or the right) instead of along the bottom: its length is its height.
+  property bool vertical: false
+  // `block` and the spans are along the strip, whichever way it runs.
+  readonly property var spans: DockAutohide.edgeSpans(edge.vertical ? edge.height : edge.width, edge.block)
   readonly property var mask: Region {
-    Region { item: leftSpan }
-    Region { item: rightSpan }
+    Region { item: firstSpan }
+    Region { item: lastSpan }
   }
 
   signal touched()
   signal untouched()
 
   Item {
-    id: leftSpan
-    x: edge.spans[0].x
-    width: edge.spans[0].width
-    height: edge.height
+    id: firstSpan
+    readonly property var box: DockAutohide.spanRect(edge.vertical, edge.width, edge.height, edge.spans[0])
+    x: firstSpan.box.x
+    y: firstSpan.box.y
+    width: firstSpan.box.width
+    height: firstSpan.box.height
   }
 
   Item {
-    id: rightSpan
-    x: edge.spans[1].x
-    width: edge.spans[1].width
-    height: edge.height
+    id: lastSpan
+    readonly property var box: DockAutohide.spanRect(edge.vertical, edge.width, edge.height, edge.spans[1])
+    x: lastSpan.box.x
+    y: lastSpan.box.y
+    width: lastSpan.box.width
+    height: lastSpan.box.height
   }
 
   // The signals go out a moment later, never in the middle of the change that made the strip appear or go: a strip mapped under the

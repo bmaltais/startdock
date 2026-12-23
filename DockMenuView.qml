@@ -13,10 +13,10 @@ Item {
 
   property var tokens: DockStyle.tokens("dark")
   property color accent: "#0a6cff"
-  // Rows (DockMenu.rows), and where the tile is: its centre along the surface, and how far its top is above the screen's bottom edge.
+  // Rows (DockMenu.rows), and where the tile is: the dock's side, and the tile's box on the screen (as magnified).
   property var rows: []
-  property real centerX: 0
-  property real tileTopFromBottom: 0
+  property string position: "bottom"
+  property var tile: ({ x: 0, y: 0, width: 0, height: 0 })
   property bool shown: false
   // The index of the row the keyboard or pointer is on in the panel, and in the submenu (-1: none).
   property int current: -1
@@ -33,10 +33,10 @@ Item {
 
   function paint(token) { return Qt.rgba(token[0] / 255, token[1] / 255, token[2] / 255, token[3]) }
 
-  function open(list, x, topFromBottom) {
+  function open(list, position, tile) {
     menu.rows = list
-    menu.centerX = x
-    menu.tileTopFromBottom = topFromBottom
+    menu.position = position
+    menu.tile = tile
     menu.subOpen = false
     menu.subCurrent = -1
     menu.current = -1
@@ -257,7 +257,7 @@ Item {
     list: menu.rows
     selected: menu.current
     visible: menu.shown
-    readonly property var at: DockMenu.place(menu.centerX, menu.height - menu.tileTopFromBottom, main.width, main.height, menu.width, menu.cfg.margin, menu.cfg.gap)
+    readonly property var at: DockMenu.place(menu.position, menu.tile, main.width, main.height, { width: menu.width, height: menu.height }, menu.cfg.margin, menu.cfg.gap)
     x: main.at.x
     y: main.at.y
     onHovered: function (index) {

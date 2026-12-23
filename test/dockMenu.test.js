@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("./qmlimport.js");
 const Menu = require("../DockMenu.js");
 
 const win = (id, title, openedAt, extra) => ({ id, title, openedAt, active: false, ...extra });
@@ -71,11 +72,26 @@ test("step moves over rows that can be chosen, wraps, and skips separators, head
   assert.equal(Menu.step([], -1, 1), -1);
 });
 
-test("the panel opens above the tile, centred, and stays on the screen", () => {
-  assert.deepEqual(Menu.place(500, 700, 200, 100, 1000, 8, 10), { x: 400, y: 590 });
-  assert.equal(Menu.place(20, 700, 200, 100, 1000, 8, 10).x, 8);
-  assert.equal(Menu.place(990, 700, 200, 100, 1000, 8, 10).x, 792);
-  assert.equal(Menu.place(500, 50, 200, 100, 1000, 8, 10).y, 8);
+test("the panel opens above a bottom dock's tile, centred, and stays on the screen", () => {
+  const screen = { width: 1000, height: 800 };
+  const tile = (cx, top) => ({ x: cx - 25, y: top, width: 50, height: 50 });
+  assert.deepEqual(Menu.place("bottom", tile(500, 700), 200, 100, screen, 8, 10), { x: 400, y: 590 });
+  assert.equal(Menu.place("bottom", tile(20, 700), 200, 100, screen, 8, 10).x, 8);
+  assert.equal(Menu.place("bottom", tile(990, 700), 200, 100, screen, 8, 10).x, 792);
+  assert.equal(Menu.place("bottom", tile(500, 50), 200, 100, screen, 8, 10).y, 8);
+});
+
+test("beside a left or right dock's tile the panel opens on the screen's inner side, level with the tile, and stays on the screen", () => {
+  const screen = { width: 1000, height: 800 };
+  const left = { x: 4, y: 300, width: 50, height: 50 };
+  assert.deepEqual(Menu.place("left", left, 200, 100, screen, 8, 10), { x: 64, y: 275 });
+  const right = { x: 946, y: 300, width: 50, height: 50 };
+  assert.deepEqual(Menu.place("right", right, 200, 100, screen, 8, 10), { x: 736, y: 275 });
+  // a tile at either end of the column: the panel is pulled back inside the screen
+  assert.equal(Menu.place("left", { x: 4, y: 0, width: 50, height: 50 }, 200, 100, screen, 8, 10).y, 8);
+  assert.equal(Menu.place("right", { x: 946, y: 780, width: 50, height: 50 }, 200, 100, screen, 8, 10).y, 692);
+  // a panel wider than the room beside the tile stays inside the screen
+  assert.equal(Menu.place("left", { x: 4, y: 300, width: 50, height: 50 }, 990, 100, screen, 8, 10).x, 8);
 });
 
 test("a submenu opens to the right unless that leaves the screen", () => {

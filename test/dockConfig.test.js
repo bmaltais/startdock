@@ -1,10 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+require("./qmlimport.js");
 const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, colorScheme: "theme", displays: "follow", autohide: false, pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, colorScheme: "theme", displays: "follow", position: "bottom", autohide: false, pins: null });
   }
 });
 
@@ -90,4 +91,10 @@ test("displays is follow or all, follow by default; autohide is a boolean, off b
   assert.equal(C.effectiveView({}).autohide, false);
   assert.equal(C.effectiveView({ autohide: true }).autohide, true);
   for (const bad of ["yes", 1, null]) assert.equal(C.effectiveView({ autohide: bad }).autohide, false);
+});
+
+test("position is bottom, left or right, bottom by default; top is not a macOS position and falls back", () => {
+  assert.equal(C.effectiveView({}).position, "bottom");
+  for (const ok of ["bottom", "left", "right"]) assert.equal(C.effectiveView({ position: ok }).position, ok);
+  for (const bad of ["top", "LEFT", "centre", "", 1, true, null, [], {}]) assert.equal(C.effectiveView({ position: bad }).position, "bottom");
 });

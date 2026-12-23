@@ -1,10 +1,13 @@
 // One tile of the dock: an app's icon (or a letter on a squircle when there is none), drawn at its rest size and scaled by the
-// magnification about its bottom edge, so it rises above the shelf. The launch bounce is a hop of the icon inside the tile.
+// magnification about its bottom edge, so it rises above the shelf. The launch bounce is a hop of the icon inside the tile. The tile lives in the
+// dock's frame (DockPosition.js), which a side dock turns onto the screen: "bottom" and "up" are toward and away from the screen's edge there. The
+// picture itself is stood upright again (`art`), so the icon and its shadow are the right way up on every side.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import "DockBounce.js" as DockBounce
 import "DockPlate.js" as DockPlate
+import "DockPosition.js" as DockPosition
 import "DockStyle.js" as DockStyle
 
 Item {
@@ -12,6 +15,8 @@ Item {
 
   property string iconSource: ""
   property string letter: ""
+  // Where the dock stands (DockPosition.js): the frame the tile is in is turned for left and right, the picture is turned back.
+  property string position: "bottom"
   property int size: 64
   // The biggest the tile gets, so a vector or raster icon is loaded sharp enough for it.
   property int maxSize: 64
@@ -47,58 +52,64 @@ Item {
     width: tile.size
     height: tile.size
     y: tile.hop
-    layer.enabled: tile.iconSource !== ""
-    layer.effect: MultiEffect {
-      shadowEnabled: true
-      shadowColor: tile.shadowColor
-      shadowBlur: 0.3
-      shadowVerticalOffset: 2
-      shadowScale: 1
-    }
 
-    Squircle {
+    Transformed {
+      id: art
       anchors.fill: parent
-      visible: tile.plated
-      radius: tile.size * DockStyle.GEOM.iconRadius
-      gradient: true
-      gradientTop: tile.plateTop
-      gradientBottom: tile.plateBottom
-      edgeWidth: DockStyle.GEOM.rim
-      edgeColor: tile.plateEdge
-    }
+      matrix: DockPosition.uprightMatrix(tile.position, tile.size / 2, tile.size / 2)
+      layer.enabled: tile.iconSource !== ""
+      layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: tile.shadowColor
+        shadowBlur: 0.3
+        shadowVerticalOffset: 2
+        shadowScale: 1
+      }
 
-    Image {
-      id: icon
-      visible: tile.iconSource !== ""
-      source: tile.iconSource
-      width: tile.inner
-      height: tile.inner
-      // Plated: centred. Conforming: its opaque box centred in the tile (the margin is cut off by the tile's size).
-      x: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cx * tile.inner
-      y: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cy * tile.inner
-      sourceSize.width: tile.maxSize * 2
-      sourceSize.height: tile.maxSize * 2
-      fillMode: Image.PreserveAspectFit
-      smooth: true
-      mipmap: true
-      asynchronous: true
-    }
+      Squircle {
+        anchors.fill: parent
+        visible: tile.plated
+        radius: tile.size * DockStyle.GEOM.iconRadius
+        gradient: true
+        gradientTop: tile.plateTop
+        gradientBottom: tile.plateBottom
+        edgeWidth: DockStyle.GEOM.rim
+        edgeColor: tile.plateEdge
+      }
 
-    Squircle {
-      anchors.fill: parent
-      visible: tile.iconSource === ""
-      radius: tile.size * 0.225
-      gradient: true
-      gradientTop: tile.letterTop
-      gradientBottom: tile.letterBottom
+      Image {
+        id: icon
+        visible: tile.iconSource !== ""
+        source: tile.iconSource
+        width: tile.inner
+        height: tile.inner
+        // Plated: centred. Conforming: its opaque box centred in the tile (the margin is cut off by the tile's size).
+        x: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cx * tile.inner
+        y: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cy * tile.inner
+        sourceSize.width: tile.maxSize * 2
+        sourceSize.height: tile.maxSize * 2
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
+        asynchronous: true
+      }
 
-      Text {
-        anchors.centerIn: parent
-        text: tile.letter
-        textFormat: Text.PlainText
-        color: tile.letterText
-        font.pixelSize: tile.size * 0.5
-        font.weight: Font.DemiBold
+      Squircle {
+        anchors.fill: parent
+        visible: tile.iconSource === ""
+        radius: tile.size * 0.225
+        gradient: true
+        gradientTop: tile.letterTop
+        gradientBottom: tile.letterBottom
+
+        Text {
+          anchors.centerIn: parent
+          text: tile.letter
+          textFormat: Text.PlainText
+          color: tile.letterText
+          font.pixelSize: tile.size * 0.5
+          font.weight: Font.DemiBold
+        }
       }
     }
   }
