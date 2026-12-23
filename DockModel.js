@@ -2,8 +2,11 @@
 // `require` under Node. Tests give it plain objects shaped like Quickshell's Hyprland toplevels and DesktopEntries.
 //
 // A tile stands for an app: its pinned apps first, in the pin order, then (after a separator) every other app that has a window, in the
-// order its first window opened. All of an app's windows are on its one tile. A window whose app cannot be found has a tile of its own,
-// named for its class, with a letter for an icon.
+// order its first window opened (or the order the user dragged them into), then, when `recents` is on, up to three recently used apps
+// that are not running. Each section after the first has a separator before it. All of an app's windows are on its one tile. A window
+// whose app cannot be found has a tile of its own, named for its class, with a letter for an icon.
+
+.import "DockRecents.js" as Recents
 
 // How long a new window may go without a class before it is shown anyway (its class arrives a moment after it).
 var CLASS_WAIT_MS = 3000;
@@ -69,10 +72,27 @@ function isHidden(window, shownWorkspaces) {
   return window.workspaceId !== null && !shownWorkspaces[window.workspaceId];
 }
 
+// The sections laid out in a row: pinned, running (not pinned), recent (not running), each non-empty one after the first behind a
+// separator, as the real Dock draws its line only where both sides have something. `groups`: { pinned, running, recent } arrays of tiles.
+function compose(groups) {
+  var items = [];
+  var names = ["pinned", "running", "recent"];
+  for (var i = 0; i < names.length; i++) {
+    var list = groups[names[i]] || [];
+    if (list.length === 0) continue;
+    if (items.length > 0) items.push({ kind: "sep", key: "sep:" + names[i] });
+    for (var j = 0; j < list.length; j++) items.push(list[j]);
+  }
+  return items;
+}
+
 // The tiles. `windows`: the window records; `pins`: desktop ids in order; `resolveApp(window)` and `byId(id)` give an app (an object
-// with `id`) or null; `shown`: the ids of the workspaces a monitor is showing, as { id: true }.
-// A tile: { kind: "app", key, appId, app, letter, label, windows, running, pinned, dimmed, active }; a separator: { kind: "sep", key }.
-function buildItems(windows, pins, resolve, byId, shown) {
+// with `id`) or null; `shown`: the ids of the workspaces a monitor is showing, as { id: true }; `opts`: { runOrder: tile keys in the
+// order the running apps are drawn (unknown keys follow, in the order they opened), recents: desktop ids, newest first, or null for
+// no recents section }.
+// A tile: { kind: "app", key, appId, app, letter, label, windows, running, pinned, section, dimmed, active }; a separator: { kind: "sep", key }.
+function buildItems(windows, pins, resolve, byId, shown, opts) {
+  var options = opts || {};
   var byApp = {};
   var order = [];
   var sorted = windows.slice().sort(function (a, b) { return a.openedAt - b.openedAt; });
@@ -85,9 +105,8 @@ function buildItems(windows, pins, resolve, byId, shown) {
     }
     byApp[key].windows.push(sorted[i]);
   }
-  var items = [];
   var placed = {};
-  function tile(key, app, wins, pinned, letterFrom) {
+  function tile(key, app, wins, section, letterFrom) {
     var hidden = wins.length > 0 && wins.every(function (w) { return isHidden(w, shown); });
     return {
       kind: "app",
@@ -98,26 +117,44 @@ function buildItems(windows, pins, resolve, byId, shown) {
       label: app && app.name ? String(app.name) : String(letterFrom || ""),
       windows: wins,
       running: wins.length > 0,
-      pinned: pinned,
+      pinned: section === "pinned",
+      section: section,
       dimmed: hidden,
       active: wins.some(function (w) { return w.active; }),
     };
   }
+  var groups = { pinned: [], running: [], recent: [] };
   for (var p = 0; p < pins.length; p++) {
     var pinApp = byId(pins[p]);
     if (!pinApp) continue;
     var pinKey = "app:" + pinApp.id;
     if (placed[pinKey]) continue;
     placed[pinKey] = true;
-    items.push(tile(pinKey, pinApp, byApp[pinKey] ? byApp[pinKey].windows : [], true, pinApp.name));
+    groups.pinned.push(tile(pinKey, pinApp, byApp[pinKey] ? byApp[pinKey].windows : [], "pinned", pinApp.name));
   }
-  var rest = order.filter(function (k) { return !placed[k]; });
-  if (rest.length > 0 && items.length > 0) items.push({ kind: "sep", key: "sep" });
+  var rank = {};
+  var wanted = options.runOrder || [];
+  for (var w = 0; w < wanted.length; w++) rank[wanted[w]] = w;
+  var rest = order.filter(function (k) { return !placed[k]; }).map(function (k, at) { return { key: k, at: at }; });
+  rest.sort(function (a, b) {
+    var ra = a.key in rank ? rank[a.key] : 1e9;
+    var rb = b.key in rank ? rank[b.key] : 1e9;
+    return ra - rb || a.at - b.at;
+  });
   for (var r = 0; r < rest.length; r++) {
-    var entry = byApp[rest[r]];
-    items.push(tile(rest[r], entry.app, entry.windows, false, entry.app ? entry.app.name : entry.windows[0].class));
+    var entry = byApp[rest[r].key];
+    groups.running.push(tile(rest[r].key, entry.app, entry.windows, "running", entry.app ? entry.app.name : entry.windows[0].class));
   }
-  return items;
+  var recent = options.recents || [];
+  for (var c = 0; c < recent.length; c++) {
+    var recentApp = byId(recent[c]);
+    if (!recentApp) continue;
+    var recentKey = "app:" + recentApp.id;
+    if (placed[recentKey] || byApp[recentKey]) continue;
+    placed[recentKey] = true;
+    groups.recent.push(tile(recentKey, recentApp, [], "recent", recentApp.name));
+  }
+  return compose(groups);
 }
 
 // What a click on a tile does: { type: "launch" } for an app with no window, else { type: "focus", address }. With several windows a
@@ -133,8 +170,10 @@ function clickAction(item) {
   return { type: "focus", address: recent[0].id };
 }
 
-// One refresh. `input`: { toplevels, now, pins, lookup, apps, byId, shown, classWaitMs? }. Returns { state, items, held, changed? }:
-// `held` says a window with no class is being kept off the dock, so the caller refreshes again once classWaitMs has passed.
+// One refresh. `input`: { toplevels, now, pins, lookup, apps, byId, shown, classWaitMs?, recents?, recentsOn? }. Returns
+// { state, items, held, changed, recents, recentsChanged }: `held` says a window with no class is being kept off the dock, so the caller
+// refreshes again once classWaitMs has passed; `recents` is the recents list after this refresh (an app first seen running is noted, one
+// pinned or no longer installed is dropped), `recentsChanged` says to save it.
 function refresh(state, input) {
   var wait = input.classWaitMs === undefined ? CLASS_WAIT_MS : input.classWaitMs;
   var openedAt = Object.assign({}, state.openedAt);
@@ -163,23 +202,53 @@ function refresh(state, input) {
   for (var a in openedAt) if (seen[a]) keptOpened[a] = openedAt[a];
   var keptFirst = {};
   for (var f in firstSeen) if (seen[f]) keptFirst[f] = firstSeen[f];
-  var items = buildItems(windows, input.pins, function (w) { return resolveApp(w.class, input.lookup, input.apps); }, input.byId, input.shown || {});
+  var resolve = function (w) { return resolveApp(w.class, input.lookup, input.apps); };
+  var before = input.recents || [];
+  var recents = before;
+  if (input.recentsOn) {
+    // What is running now, unpinned, and was not at the last refresh, is a recently used app (the real Dock's own rule, as far as known).
+    var pinnedIds = {};
+    var wantedPins = input.pins || [];
+    for (var p = 0; p < wantedPins.length; p++) pinnedIds[wantedPins[p]] = true;
+    var running = {};
+    var fresh = [];
+    var byOpen = windows.slice().sort(function (x, y) { return x.openedAt - y.openedAt; });
+    for (var k = 0; k < byOpen.length; k++) {
+      var found = resolve(byOpen[k]);
+      if (!found || pinnedIds[found.id] || running[found.id]) continue;
+      running[found.id] = true;
+      if (!(found.id in (state.running || {}))) fresh.push(found.id);
+    }
+    recents = Recents.update(before, { noted: fresh, pinned: wantedPins, installed: input.apps && input.apps.length > 0 ? input.byId : null });
+    state = Object.assign({}, state, { running: running });
+  }
+  var items = buildItems(windows, input.pins, resolve, input.byId, input.shown || {},
+    { runOrder: state.runOrder, recents: input.recentsOn ? recents : null });
+  var runOrder = [];
+  for (var n = 0; n < items.length; n++) if (items[n].kind === "app" && items[n].section === "running") runOrder.push(items[n].key);
   var signature = JSON.stringify(items, function (key, value) {
     if (key === "title") return undefined;
     if (key === "app") return value ? value.id : null;
     return value;
   });
   return {
-    state: { openedAt: keptOpened, nextOpenedAt: nextOpenedAt, firstSeen: keptFirst, signature: signature },
+    state: { openedAt: keptOpened, nextOpenedAt: nextOpenedAt, firstSeen: keptFirst, signature: signature, runOrder: runOrder, running: state.running },
     items: items,
     held: held,
     changed: signature !== state.signature,
+    recents: recents,
+    recentsChanged: recents.join("|") !== before.join("|"),
   };
+}
+
+// The state with the running apps drawn in `keys` order (the user dragged one); the next refresh uses it.
+function withRunOrder(state, keys) {
+  return Object.assign({}, state, { runOrder: keys.slice(), signature: "" });
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    CLASS_WAIT_MS: CLASS_WAIT_MS, chromeAppClass: chromeAppClass, resolveApp: resolveApp, newState: newState,
+    compose: compose, withRunOrder: withRunOrder, CLASS_WAIT_MS: CLASS_WAIT_MS, chromeAppClass: chromeAppClass, resolveApp: resolveApp, newState: newState,
     windowFromToplevel: windowFromToplevel, isHidden: isHidden, buildItems: buildItems, clickAction: clickAction, refresh: refresh,
   };
 }

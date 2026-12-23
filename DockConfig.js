@@ -2,7 +2,7 @@
 // and via `require` under Node.
 //
 // They live in the plugin's own entry in the shell config's `plugins[]` array: `{ id: "io.github.bmaltais.startdock", size, magnify,
-// bounce, indicators, colorScheme, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
+// bounce, indicators, recents, colorScheme, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
 // into something unusable falls back to the default.
 
 var DEFAULT_SIZE = 64;
@@ -73,6 +73,7 @@ function effectiveView(entry) {
     magnify: Math.round(magnify),
     bounce: booleanOr(source.bounce, true),
     indicators: booleanOr(source.indicators, true),
+    recents: booleanOr(source.recents, true),
     colorScheme: SCHEMES.indexOf(source.colorScheme) >= 0 ? source.colorScheme : "theme",
     pins: Array.isArray(source.pins) ? pinList(source.pins) : null,
   };
@@ -92,10 +93,40 @@ function defaultPins(byId) {
   return pins;
 }
 
+// The pin list after the visible pins changed to `after` (desktop ids, in the order they now show). `before` is the visible pins as they
+// were. A pin with no tile (its app is not installed) is not in `before`: it keeps its place and is never dropped by a reorder, so
+// removing an app and installing it again finds its pin where it was. Ids that are new are appended after the last pin.
+function mergePins(pins, before, after) {
+  var visible = {};
+  for (var i = 0; i < before.length; i++) visible[before[i]] = true;
+  var out = [];
+  var next = 0;
+  for (var p = 0; p < pins.length; p++) {
+    if (!visible[pins[p]]) {
+      out.push(pins[p]);
+    } else if (next < after.length) {
+      out.push(after[next++]);
+    }
+  }
+  while (next < after.length) out.push(after[next++]);
+  return out;
+}
+
+// The plugin's entry with its `pins` set: every other key (and the id) as it was, so the shell's own writer, which replaces the whole
+// entry, changes nothing else. A copy: `entry` is left alone.
+function entryWithPins(entry, pinList, pluginId) {
+  var next = {};
+  var source = isPlainObject(entry) ? entry : {};
+  for (var key in source) if (Object.prototype.hasOwnProperty.call(source, key)) next[key] = source[key];
+  next.id = pluginId;
+  next.pins = pinList.slice();
+  return next;
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     DEFAULT_SIZE: DEFAULT_SIZE, MIN_SIZE: MIN_SIZE, MAX_SIZE: MAX_SIZE, DEFAULT_MAGNIFY: DEFAULT_MAGNIFY, MAX_MAGNIFY: MAX_MAGNIFY,
     DEFAULT_PIN_CANDIDATES: DEFAULT_PIN_CANDIDATES, findPluginEntry: findPluginEntry, effectiveView: effectiveView, pinId: pinId,
-    defaultPins: defaultPins,
+    defaultPins: defaultPins, mergePins: mergePins, entryWithPins: entryWithPins,
   };
 }

@@ -1,3 +1,4 @@
+require("./qmlimport.js");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const M = require("../DockModel.js");
@@ -15,7 +16,7 @@ const shown = { 1: true };
 
 test("pins come first in pin order, a missing pin is skipped, then a separator and the running apps in open order", () => {
   const items = M.buildItems([win("a", "foot", 2), win("b", "web", 1)], ["term", "ghost", "web"], resolve, byId, shown);
-  assert.deepEqual(items.map((i) => i.key), ["app:term", "app:web", "sep", "app:foot"]);
+  assert.deepEqual(items.map((i) => i.key), ["app:term", "app:web", "sep:running", "app:foot"]);
   assert.equal(items[1].running, true);
   assert.equal(items[0].running, false);
   assert.equal(items[3].pinned, false);
@@ -70,7 +71,7 @@ test("refresh holds a window back for its class, keeps open order, and reports n
   const input = (toplevels, now) => ({ toplevels, now, pins: ["term"], lookup: (n) => apps[n] || null, apps: [], byId, shown });
   let r = M.refresh(M.newState(), input([top("a", "foot"), top("b", "")], 0));
   assert.equal(r.held, true);
-  assert.deepEqual(r.items.map((i) => i.key), ["app:term", "sep", "app:foot"]);
+  assert.deepEqual(r.items.map((i) => i.key), ["app:term", "sep:running", "app:foot"]);
   assert.equal(r.changed, true);
   const again = M.refresh(r.state, input([top("a", "foot"), top("b", "")], 100));
   assert.equal(again.changed, false);
@@ -79,4 +80,52 @@ test("refresh holds a window back for its class, keeps open order, and reports n
   assert.equal(later.items.length, 4);
   const gone = M.refresh(later.state, input([top("b", "")], M.CLASS_WAIT_MS + 2));
   assert.deepEqual(Object.keys(gone.state.openedAt), ["b"]);
+});
+
+const top = (address, cls, ws) => ({ address, lastIpcObject: { class: cls }, workspace: { id: ws || 1, name: String(ws || 1) } });
+const feed = (toplevels, extra) => ({ toplevels, now: 0, pins: ["term"], lookup: (n) => apps[n] || null, apps: Object.values(apps), byId, shown, ...extra });
+
+test("recents: an unpinned app seen running is noted, shows after the running apps once it quits, behind its own separator", () => {
+  let r = M.refresh(M.newState(), feed([top("a", "foot")], { recentsOn: true, recents: [] }));
+  assert.deepEqual(r.recents, ["foot"]);
+  assert.equal(r.recentsChanged, true);
+  assert.deepEqual(r.items.map((i) => i.key), ["app:term", "sep:running", "app:foot"]);
+  r = M.refresh(r.state, feed([], { recentsOn: true, recents: r.recents }));
+  assert.deepEqual(r.items.map((i) => [i.key, i.section]), [["app:term", "pinned"], ["sep:recent", undefined], ["app:foot", "recent"]]);
+  assert.equal(r.items[2].running, false);
+  assert.equal(r.recentsChanged, false);
+});
+
+test("recents are off: nothing is noted and none shown", () => {
+  const r = M.refresh(M.newState(), feed([top("a", "foot")], { recentsOn: false, recents: ["web"] }));
+  assert.deepEqual(r.items.map((i) => i.key), ["app:term", "sep:running", "app:foot"]);
+  assert.equal(r.recentsChanged, false);
+});
+
+test("recents: a pinned app and an uninstalled one drop out; an app does not show twice or while it runs; at most three are noted", () => {
+  const r = M.refresh(M.newState(), feed([], { recentsOn: true, recents: ["ghost", "web", "foot"] }));
+  assert.deepEqual(r.recents, ["web", "foot"]);
+  assert.deepEqual(M.refresh(M.newState(), feed([], { recentsOn: true, recents: ["term", "web"] })).recents, ["web"]);
+  assert.deepEqual(r.items.map((i) => i.key), ["app:term", "sep:recent", "app:web", "app:foot"]);
+  const running = M.refresh(M.newState(), feed([top("a", "web")], { recentsOn: true, recents: ["web", "foot"] }));
+  assert.deepEqual(running.items.map((i) => i.key), ["app:term", "sep:running", "app:web", "sep:recent", "app:foot"]);
+  const many = M.refresh(M.newState(), feed([top("a", "web"), top("b", "foot"), top("c", "files"), top("d", "other")], { recentsOn: true, recents: [], pins: [] }));
+  assert.equal(many.recents.length, 3);
+});
+
+test("recents: an app already running when the dock starts is noted once, not at every refresh", () => {
+  const first = M.refresh(M.newState(), feed([top("a", "foot")], { recentsOn: true, recents: [] }));
+  const again = M.refresh(first.state, feed([top("a", "foot")], { recentsOn: true, recents: first.recents }));
+  assert.equal(again.recentsChanged, false);
+});
+
+test("the running apps keep the order they were dragged into, new ones come last, and a closed one is forgotten", () => {
+  const toplevels = [top("a", "foot"), top("b", "web"), top("c", "files")];
+  let r = M.refresh(M.newState(), feed(toplevels, { pins: [] }));
+  assert.deepEqual(r.items.map((i) => i.key), ["app:foot", "app:web", "app:files"]);
+  r = M.refresh(M.withRunOrder(r.state, ["app:files", "app:foot", "app:web"]), feed(toplevels, { pins: [] }));
+  assert.deepEqual(r.items.map((i) => i.key), ["app:files", "app:foot", "app:web"]);
+  assert.equal(r.changed, true);
+  r = M.refresh(r.state, feed([top("a", "foot"), top("b", "web")], { pins: [] }));
+  assert.deepEqual(r.state.runOrder, ["app:foot", "app:web"]);
 });

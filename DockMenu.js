@@ -1,0 +1,88 @@
+// The right-click menu of a tile (docs/SPEC.md "Menu"). No Quickshell or QML imports. It builds the rows from a tile, moves the
+// keyboard selection and places the panel; the QML draws it and runs the action a row names. An action is data, never a command line:
+//   { type: "focus", address }  { type: "hide", addresses }  { type: "show", addresses }  { type: "quit", addresses }
+//   { type: "open" }  { type: "keep" } (pin an app, or unpin the pinned one)
+//
+// The shape is the real Dock's: for a running app its name (bold, not a choice), its windows, then Options (Keep in Dock), then Hide
+// and Quit; for an app that is not running, Options and Open. What is left out, and why, is in docs/FIDELITY.md.
+//
+// A row: { kind: "header" | "window" | "item" | "submenu" | "sep", label, enabled, checked, marker, action, children }. `marker` is
+// "check" (the window in front) or "diamond" (a window that is hidden), as the real Dock marks them.
+
+var MAX_LABEL = 60;
+
+function clip(text) {
+  var s = String(text || "");
+  return s.length > MAX_LABEL ? s.slice(0, MAX_LABEL - 1) + "\u2026" : s;
+}
+
+function addresses(windows) {
+  return windows.map(function (w) { return w.id; });
+}
+
+// The rows for tile `item`. `isHidden(window)` says whether a window is minimised or on a workspace nobody sees.
+function rows(item, isHidden) {
+  var list = [];
+  var windows = (item.windows || []).slice().sort(function (a, b) { return a.openedAt - b.openedAt; });
+  var running = windows.length > 0;
+  var options = [];
+  if (item.appId) {
+    options.push({ kind: "item", label: "Keep in Dock", enabled: true, checked: !!item.pinned, action: { type: "keep" } });
+  }
+  if (running) {
+    list.push({ kind: "header", label: clip(item.label), enabled: false });
+    for (var i = 0; i < windows.length; i++) {
+      var hidden = isHidden(windows[i]);
+      list.push({
+        kind: "window", label: clip(windows[i].title || item.label), enabled: true,
+        marker: windows[i].active ? "check" : hidden ? "diamond" : "",
+        action: { type: "focus", address: windows[i].id },
+      });
+    }
+    list.push({ kind: "sep" });
+    if (options.length > 0) list.push({ kind: "submenu", label: "Options", enabled: true, children: options });
+    if (options.length > 0) list.push({ kind: "sep" });
+    var allHidden = windows.every(isHidden);
+    list.push(allHidden
+      ? { kind: "item", label: "Show", enabled: true, action: { type: "show", addresses: addresses(windows) } }
+      : { kind: "item", label: "Hide", enabled: true, action: { type: "hide", addresses: addresses(windows.filter(function (w) { return !isHidden(w); })) } });
+    list.push({ kind: "item", label: "Quit", enabled: true, action: { type: "quit", addresses: addresses(windows) } });
+    return list;
+  }
+  if (options.length > 0) list.push({ kind: "submenu", label: "Options", enabled: true, children: options });
+  list.push({ kind: "item", label: "Open", enabled: true, action: { type: "open" } });
+  return list;
+}
+
+// Whether the keyboard can land on a row.
+function selectable(row) {
+  return !!row && row.kind !== "sep" && row.kind !== "header" && row.enabled !== false;
+}
+
+// The next row to select going `dir` (1 down, -1 up) from `from` (-1: none yet), wrapping; -1 when no row can be selected.
+function step(list, from, dir) {
+  var n = list.length;
+  if (n === 0) return -1;
+  var at = from;
+  for (var i = 0; i < n; i++) {
+    at = at < 0 ? (dir > 0 ? 0 : n - 1) : (at + dir + n) % n;
+    if (selectable(list[at])) return at;
+  }
+  return -1;
+}
+
+// Where the panel of size `w` x `h` goes for a tile whose centre is at `centerX` and whose top is `tileTop`, in a surface `screenW` wide:
+// above the tile, centred on it, kept `margin` inside the screen. { x, y } is the panel's top-left; y may not go above `margin`.
+function place(centerX, tileTop, w, h, screenW, margin, gap) {
+  var x = Math.min(Math.max(centerX - w / 2, margin), Math.max(margin, screenW - w - margin));
+  return { x: x, y: Math.max(margin, tileTop - gap - h) };
+}
+
+// Which side a submenu of width `w` opens on, from the panel's x and width in a surface `screenW` wide: "right" unless it would not fit.
+function submenuSide(panelX, panelW, w, screenW, margin) {
+  return panelX + panelW + w + margin <= screenW ? "right" : "left";
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { MAX_LABEL: MAX_LABEL, rows: rows, selectable: selectable, step: step, place: place, submenuSide: submenuSide };
+}

@@ -1,6 +1,6 @@
 # StartDock: behaviour
 
-The agreed behaviour of slice 1. `docs/FIDELITY.md` compares it to the real macOS Dock; this file says what the code does. Pure rules are in the JS modules named below and have Node tests in `test/`.
+The agreed behaviour (slices 1 and 2a). `docs/FIDELITY.md` compares it to the real macOS Dock; this file says what the code does. Pure rules are in the JS modules named below and have Node tests in `test/`.
 
 ## Settings
 
@@ -12,6 +12,7 @@ The plugin's entry in the `plugins[]` array of `~/.config/omarchy/shell.json` (`
 | `magnify` | 96 | Biggest tile size in px under the pointer. 0, or a value not above `size`, turns it off; at most 160 |
 | `bounce` | true | The launch bounce |
 | `indicators` | true | The running dot |
+| `recents` | true | Up to three recently used apps that are not running, after the running apps behind a separator |
 | `colorScheme` | `"theme"` | `"theme"` follows Omarchy (the luminance of the theme's background), `"dark"` and `"light"` force a look |
 | `pins` | the first installed terminal, browser and file manager | Desktop ids, in order (`"foo"` or `"foo.desktop"`); an empty list pins nothing; an id that is not installed shows no tile. Ids are plain names (`[A-Za-z0-9._+-]`): anything else is dropped |
 
@@ -19,7 +20,7 @@ A value of the wrong type or out of range falls back to the default, or is clamp
 
 ## Tiles (`DockModel.js`)
 
-Pinned apps first, in pin order; then, after a separator, every other app that has a window, in the order its first window opened. An app is its desktop entry (found from the window's class, a Chromium web app's alias, or a unique Name). All of an app's windows are on one tile. A window whose app is not found has a tile of its own per class, with the class's first letter on a squircle.
+Pinned apps first, in pin order; then, after a separator, every other app that has a window, in the order its first window opened (or the order the user dragged them into, kept while they run); then, with `recents` on, the recent apps behind a second separator. A separator is drawn only between two sections that both have a tile (`DockModel.compose`): pinned | running | recent, so with nothing running there is one line between the pinned and the recent apps. An app is its desktop entry (found from the window's class, a Chromium web app's alias, or a unique Name). All of an app's windows are on one tile. A window whose app is not found has a tile of its own per class, with the class's first letter on a squircle.
 
 Icons come from `IconResolver.qml` (Qt's theme lookup, then a search of the icon folders), drawn as they are: no clip, no plate. A window's class arrives a moment after the window: a window with none is held back up to 3 s.
 
@@ -27,11 +28,32 @@ Icons come from `IconResolver.qml` (Qt's theme lookup, then a search of the icon
 
 A tile with at least one window has a 4 px dot under it, inside the shelf. It is dimmed (45%) when every window is on a special workspace (minimised, scratchpad) or on a workspace no monitor shows.
 
-## Input (`DockHyprland.js`)
+## Input (`DockHyprland.js`, `DockReorder.js`, `DockMenu.js`)
 
 - Left click, no window: launch the app and start the bounce. The launch is an argv list, never a shell string: `omarchy-launch-app -- gtk-launch -- <id>.desktop`, or `omarchy-launch-tui <command>` for a terminal app.
 - Left click, windows: focus. With several, a click on the app already in front steps to the next window in opening order; otherwise it brings back the one used last (Hyprland's focus history). A window on a special workspace is first moved to the workspace the focused monitor shows; a floating one is raised. The pointer does not move (`cursor:no_warps` around the dispatch).
-- A window's address and an app's id are arguments of a script, never spliced into it.
+- A window's address and an app's id are arguments of a script, never spliced into it; an address must be `0x` and hex or nothing runs.
+- Right click on a tile: the menu (below). A press on a tile that moves 6 px or more is a drag (below), under that it is a click.
+
+## Menu (`DockMenu.js`, `DockMenuView.qml`)
+
+A surface of its own (layer Overlay, namespace `omarchy-startdock-menu`, the screen's size, keyboard Exclusive while open) so a click anywhere else closes it; the glass panel is drawn at the tile, opening above it, centred and kept 8 px inside the screen. Its blur is a second named layer rule next to the shelf's (`startdock-menu-glass`, `DockStyle.glassRule`). Every number of its look is in `DockStyle.MENU` and its colours in the token sets; the hover row is the Omarchy theme's accent.
+
+Rows for a running app: its name (bold, not a choice), one row per window (title; click focuses it; a check on the window in front, a diamond on a hidden one), a separator, `Options` (submenu: `Keep in Dock`, checked when pinned), a separator, `Hide` (`Show` when every window is hidden) and `Quit`. For an app that is not running: `Options` and `Open`. A tile with no desktop entry has no `Options`. Windows are listed even when there is one (the real Dock lists them). Keyboard: Up and Down move over the rows that can be chosen (wrapping), Right opens the submenu and Left or Escape closes it (Escape again closes the menu), Return chooses.
+
+An action is data (`{ type, address | addresses }`), run through `DockHyprland.js` argv lists:
+- `Quit` closes every window of the app as one act with Hyprland's own `close` (the app is asked, never killed).
+- `Hide` does what Omarchy's `omarchy-hyprland-window-minimize` does (tag `omarchy-minimized-from-<workspace>`, move to `special:minimized` without following), for each showing window, then focuses the workspace the user was on. Omarchy's script is not called because it does nothing when Omarchy's own dock is off. `Show` and a window row use the focus script, which brings a hidden window back.
+- `Keep in Dock` pins an unpinned app (at the end of the pins) or unpins a pinned one.
+
+## Reorder (`DockReorder.js`)
+
+Press and move 6 px: the tile follows the pointer (a ghost; the tile's slot stays as a gap), magnification is off, and the other tiles slide to the row as it would be if dropped now (200 ms, a small overshoot), separators recomputed. Where it lands depends on the pointer along the row only: the number of the section's other tiles whose rest centre is left of the pointer. Rules: a pinned tile stays among the pinned (end of the section at most); a running tile moves among the running ones, or, dropped left of the separator after the pinned tiles, becomes pinned at that place; a recent tile can only be dropped among the pinned (it is then pinned); a tile with no desktop entry cannot be pinned. A pinned tile with the pointer more than 1.5 tiles away from the shelf's rectangle shows a `Remove` chip and, let go, is unpinned (the ghost swells to 1.3 x and fades over 250 ms); any other tile let go there goes back. Order is saved only when it changed: pins into this plugin's entry (below); the running order is kept in memory while the apps run.
+
+## Where things are saved
+
+- **Pins**: the `pins` array of the plugin's entry in `shell.json`, through the shell's own writer for a plugin's entry, `shell.updateEntryInline(id, entry)` (StartBar uses the same). It is owner-scoped (a plugin can only write its own entry), writes atomically through the file's symlink keeping its mode, and writes nothing when the entry is unchanged. `DockConfig.entryWithPins` keeps every other key of the entry; `DockConfig.mergePins` keeps a pin that has no tile (an uninstalled app) in its place. Checked in the test session: with `shell.json` a symlink to a 0600 file holding another plugin's entry and a custom key, a reorder changed only `pins`, the mode and the link stayed.
+- **Recents**: `$XDG_STATE_HOME/omarchy/startdock/recents.json` (`{ "recent": [ids] }`, newest first), the plugin's own state, written atomically a moment after a change. An app is noted when it is first seen running unpinned (including each at start) and when a recent tile is launched from the dock; it leaves the list when it is pinned or no longer installed. At most 3 (`DockRecents.js`).
 
 ## Magnification (`DockMagnify.js`)
 
@@ -61,7 +83,7 @@ Naming the rule makes a rerun replace it. `ignore_alpha` 0.35 sits under the dar
 
 ## Space
 
-The surface has `exclusiveZone` 0 and `ExclusionMode.Normal`, like Omarchy's own dock and StartBar with `reserveSpace` off: the dock floats over windows and moves none. Why: the macOS look in omatosh runs floating windows, which a macOS window is: placed freely, over the Dock's area when the user puts it there. A reserved zone would move tiled windows up permanently, which macOS does not do to a window the user has not zoomed. The cost: a tiled or maximised window can sit under the dock. The answer for that is auto-hide or a reserve, both slice 2 (the real Dock's rule is that a zoomed window stops above it, which only a reserved zone gives).
+The surface has `exclusiveZone` 0 and `ExclusionMode.Normal`, like Omarchy's own dock and StartBar with `reserveSpace` off: the dock floats over windows and moves none. Why: the macOS look in omatosh runs floating windows, which a macOS window is: placed freely, over the Dock's area when the user puts it there. A reserved zone would move tiled windows up permanently, which macOS does not do to a window the user has not zoomed. The cost: a tiled or maximised window can sit under the dock. The answer for that is auto-hide or a reserve, both slice 2b (the real Dock's rule is that a zoomed window stops above it, which only a reserved zone gives).
 
 ## Running with other docks
 
@@ -73,4 +95,4 @@ The omalook `dock` extra (slice 3) does this per look.
 
 ## One screen
 
-Slice 1 draws the dock on the first screen only.
+The dock is drawn on the first screen only (several monitors: slice 2b). Its surface is as tall as the screen, so a dragged tile can follow the pointer anywhere; only the shelf (and, during a drag, everything) takes input, through the surface's mask, so windows are not covered.

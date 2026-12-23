@@ -4,7 +4,7 @@ const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 64, magnify: 96, bounce: true, indicators: true, colorScheme: "theme", pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 64, magnify: 96, bounce: true, indicators: true, recents: true, colorScheme: "theme", pins: null });
   }
 });
 
@@ -52,4 +52,28 @@ test("defaultPins takes the first installed terminal, browser and file manager",
   const have = new Set(["foot", "firefox", "chromium", "nemo", "thunar"]);
   assert.deepEqual(C.defaultPins((id) => have.has(id)), ["foot", "chromium", "nemo"]);
   assert.deepEqual(C.defaultPins(() => false), []);
+});
+
+test("recents is a boolean that defaults to on", () => {
+  assert.equal(C.effectiveView({}).recents, true);
+  assert.equal(C.effectiveView({ recents: false }).recents, false);
+  assert.equal(C.effectiveView({ recents: "no" }).recents, true);
+  assert.equal(C.effectiveView({ recents: 0 }).recents, true);
+});
+
+test("mergePins puts the visible pins in their new order and leaves a pin with no tile where it was", () => {
+  assert.deepEqual(C.mergePins(["a", "gone", "b", "c"], ["a", "b", "c"], ["c", "a", "b"]), ["c", "gone", "a", "b"]);
+  assert.deepEqual(C.mergePins(["a", "b"], ["a", "b"], ["a"]), ["a"]);
+  assert.deepEqual(C.mergePins(["a", "gone", "b"], ["a", "b"], ["b"]), ["b", "gone"]);
+  assert.deepEqual(C.mergePins(["a"], ["a"], ["a", "n"]), ["a", "n"]);
+  assert.deepEqual(C.mergePins([], [], ["n"]), ["n"]);
+});
+
+test("entryWithPins changes only pins: every other key and the id stay, the input is not touched", () => {
+  const entry = { id: "io.x", size: 48, colorScheme: "dark", extra: { deep: [1] }, pins: ["a"] };
+  const next = C.entryWithPins(entry, ["b", "a"], "io.x");
+  assert.deepEqual(next, { id: "io.x", size: 48, colorScheme: "dark", extra: { deep: [1] }, pins: ["b", "a"] });
+  assert.deepEqual(entry.pins, ["a"]);
+  assert.deepEqual(C.entryWithPins(null, ["a"], "io.x"), { id: "io.x", pins: ["a"] });
+  assert.deepEqual(C.entryWithPins([1], [], "io.x"), { id: "io.x", pins: [] });
 });

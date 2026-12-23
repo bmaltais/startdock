@@ -28,3 +28,27 @@ test("launchApp refuses an id that is not a plain desktop id", () => {
   for (const id of ["", "a b", "$(x)", "-rf", "../x", "a;b", null, 4]) assert.equal(H.launchApp({ id }), null, String(id));
   assert.equal(H.launchApp(null), null);
 });
+
+test("quit, hide and show take addresses as arguments, refuse a bad one anywhere in the list, and their scripts parse", () => {
+  for (const make of [H.quitWindows, H.hideWindows, H.focusWindows]) {
+    const argv = make(["abc1", "0xdef2"]);
+    assert.deepEqual(argv.slice(0, 2), ["bash", "-lc"]);
+    assert.deepEqual(argv.slice(4), ["0xabc1", "0xdef2"]);
+    assert.ok(!argv[2].includes("abc1") && !argv[2].includes("def2"));
+    assert.equal(spawnSync("bash", ["-n"], { input: argv[2] }).status, 0);
+    assert.equal(make(["abc1", "x; rm -rf ~"]), null);
+    assert.equal(make([]), null);
+    assert.equal(make("abc1"), null);
+  }
+});
+
+test("quit asks each window to close (hyprland's close), never a kill", () => {
+  assert.match(H.QUIT, /hl\.dsp\.window\.close/);
+  assert.doesNotMatch(H.QUIT + H.HIDE, /kill/);
+});
+
+test("hide moves each window to Omarchy's minimized workspace, tagged with where it came from, without following it", () => {
+  assert.match(H.HIDE, /special:minimized/);
+  assert.match(H.HIDE, /omarchy-minimized-from-/);
+  assert.match(H.HIDE, /follow = false/);
+});

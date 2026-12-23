@@ -1,3 +1,4 @@
+DockMenuView.qml	uncreatable-type	Type PanelWindow is not creatable.
 Service.qml	import	Failed to import qs.Commons. Are your import paths set up properly?
 Service.qml	import	Warnings occurred while importing module "qs.Commons":
 Service.qml	missing-property	Member "Color" not found on type "undefined"
