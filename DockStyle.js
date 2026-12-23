@@ -150,41 +150,45 @@ var MENU = {
 };
 
 // The Apps panel (docs/SPEC.md "Apps panel", docs/FIDELITY.md "Apps panel"): a floating panel of the menu's glass (the `menu*` tokens), centred on the
-// screen, with the search field in a pill of its own above it (macOS 27's Apps view). Every length but the ratios below is a multiple of one of two
-// sides, read from captures of macOS 26 and 27 (docs/FIDELITY.md); DockApps.layout turns them into pixels. `iconRatio` is the icon's share of the
-// screen's width (the icons, the grid and the panel; `appsScale` multiplies it) and `searchRatio` the same for the search area (the pill, its text and
-// the chips; `appsSearchScale`), each kept between `minIcon` and `maxIcon` px; `heightShare` is the most of the screen's height the pill and panel take.
+// screen, with the search field in a pill of its own above it (macOS 27's Apps view). Every length but the ratios below is a multiple of the icon's
+// side S, so a share of the panel's width W = panelRatio S; they were measured on captures of macOS 27 (docs/FIDELITY.md, 2026-12-23, owner's third-party
+// captures: 353 px wide panel, S = 27 px) and DockApps.layout turns them into pixels. `iconRatio` is the icon's share of the screen's width (`appsScale`
+// multiplies it), kept between `minIcon` and `maxIcon` px; the search area (pill, header, chips) is the same S times `appsSearchScale`, so it follows the
+// panel's width; `heightShare` is the most of the screen's height the pill and panel take.
 var GRID = {
   columns: 7,
   iconRatio: 0.0235,   // about 45 px at 1920 (the `appsScale` setting multiplies it, DockApps.layout)
-  searchRatio: 0.02115,  // about 41 px at 1920 (the `appsSearchScale` setting multiplies it)
   minIcon: 24,
   maxIcon: 64,
   heightShare: 0.9,
-  panelRatio: 14,     // the panel's width; its height is panelHeight (4.5 rows), less when the screen is short
-  panelHeight: 9.6,
-  radius: 0.85,
-  pad: 0.4,           // the panel's side to its content
-  pillWidth: 8.7,
-  pillHeight: 1.36,
-  pillGap: 0.2,       // the pill's bottom to the panel's top
-  fieldFont: 0.39,    // the text sizes are smaller than the icon's scale alone gives (owner, 2026-12-23): 2.8% / 1.7% / 1.7% of the panel's width
+  panelRatio: 13.2,   // the panel's width: 7 columns of 1.76 S (M, 47.3 px of S = 27) and a pad each side; 27's panel is 7.6% icon per W
+  panelHeight: 8,     // 215 px of 353 (M, 6.png: H/W 0.61), less when the screen is short or the list is
+  radius: 0.49,       // 3.7% of W (M: about 14 px of 353 in 6.png, 3.3% in 5.png), not the earlier 0.85 S (5.7%)
+  pad: 0.44,          // the panel's side to its content (the scrollbar sits in the right one)
+  pillWidth: 8.2,     // 62% of W (M, 6.png: 219 of 353)
+  pillHeight: 1.27,   // 9.6% of W (M: 34 of 353)
+  pillGap: 0.22,      // the pill's bottom to the panel's top (M: 6 px)
+  fieldFont: 0.37,    // 2.8% of W; the text is smaller than S alone gives (owner, 2026-12-23): 2.8% / 1.7% / 1.7% of W
   minFieldFont: 14,
   glyph: 0.5,
-  chipTop: 0.3,       // the panel's top to the chips
-  chipHeight: 0.5,
-  chipFont: 0.24,
+  chipTop: 0.25,      // the panel's top to the chips
+  chipHeight: 0.43,   // 3.1% of W
+  chipFont: 0.23,     // 1.75% of W (M: 5.png text is 0.244 of its icon)
   minFont: 12,        // the least a chip's or a label's text is, whatever the screen
-  chipPad: 0.3,       // a chip's side to its text
-  chipGap: 0.15,
-  gridTop: 0.4,       // the chips' bottom to the first row of icons
-  labelFont: 0.24,
-  labelTop: 0.18,     // the icon's bottom to its label's box
+  chipPad: 0.15,      // a chip's side to its text (M: 0.13 in 6.png, 0.144 in 5.png)
+  chipGap: 0.2,
+  chipRadius: 0.3,    // of a chip's height: a rounded rectangle, not a capsule (M, 5.png: 14 of 49 px)
+  gridTop: 0.5,       // the chips' bottom to the first row of icons (M: 14 px)
+  labelFont: 0.225,   // 1.7% of W
+  labelTop: 0.08,     // the icon's bottom to its label's box
   labelHeight: 0.3,
-  rowGap: 0.36,       // the label's box to the next row's icon
-  leadBottom: 0.2,    // the first row's (the dock's apps) label box to the hairline under it
-  restTop: 0.34,      // that hairline to the first row of every app
+  rowGap: 0.23,       // the label's box to the next row's icon: rows 1.61 S apart (M: 43.5 px)
+  leadBottom: 0.15,   // the first row's (the dock's apps) label box to the hairline under it
+  restTop: 0.3,       // that hairline to the first row of every app
   bottom: 0.4,        // the last label's box to the panel's bottom
+  barWidth: 0.13,     // the scrollbar: 3.5 px of 353 (M, 6.png), 1% of W
+  barInset: 0.06,     // its gap to the panel's right edge (1.5 px)
+  barOpacity: 0.6,
   outline: 1.3,       // the selection's outline: a square around the icon (a multiple of it), and its corner
   outlineRadius: 0.12,
   fadeMs: 160,

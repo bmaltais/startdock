@@ -63,8 +63,8 @@ Everything is optional. The settings live in this plugin's entry of `~/.config/o
 | `autohide` | `true`, `false` | `false` | Slide away when the pointer leaves; come back when it touches the screen's edge. |
 | `apps` | `true`, `false` | `true` | The Apps tile. |
 | `trash` | `true`, `false` | `true` | The Trash tile. |
-| `appsScale` | 50 to 150 | `100` | The Apps panel's icon area in percent of its default: the icons, the grid, the labels and so the panel (about a third of the screen's width: 45 px icons at 1920 px). The icon stays between 24 and 64 px; labels never go under 12 px. |
-| `appsSearchScale` | 50 to 150 | `100` | The Apps panel's search area in percent of its default: the pill, `Applications`, the magnifier and the chips (41 px worth at 1920 px, a 357 px pill). Never under 14 px (header) and 12 px (chips). |
+| `appsScale` | 50 to 150 | `100` | The Apps panel's icon area in percent of its default: the icons, the grid, the labels and so the panel (about 31% of the screen's width: 45 px icons at 1920 px). The icon stays between 24 and 64 px; labels never go under 12 px. |
+| `appsSearchScale` | 50 to 150 | `100` | The Apps panel's search area in percent of its default, which is a share of the panel's width (the pill is 62% of it): the pill, `Applications`, the magnifier and the chips. Never under 14 px (header) and 12 px (chips). |
 | `pins` | a list of desktop ids | the first installed terminal, browser and file manager | The pinned apps, in order. Dragging and `Keep in Dock` write it. |
 
 A bad value falls back to its default. The recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`.

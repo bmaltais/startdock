@@ -145,31 +145,30 @@ function navigate(m, selected, direction) {
   return found >= 0 ? found : selected;
 }
 
-// Where everything sits for a screen of `width` x `height` px (`G` is DockStyle.GRID). Two sides, each a share of the screen's width times its
-// setting (percent, 100 when missing or bad), kept between `G.minIcon` and `G.maxIcon`: `icon` (G.iconRatio, the `appsScale` setting) sets the icons,
-// the grid and the panel, and `field` (G.searchRatio, `appsSearchScale`) sets the search area: the pill, its text and magnifier, and the chips. Every
-// other measure is a ratio of its side, so the panel keeps the proportions of the real one. The text sizes never go under their minimums.
+// Where everything sits for a screen of `width` x `height` px (`G` is DockStyle.GRID). One side `icon`: a share of the screen's width times the
+// `appsScale` setting (percent, 100 when missing or bad), kept between `G.minIcon` and `G.maxIcon`; it sets the icons, the grid and the panel. The
+// search area (the pill, its text and magnifier, the chips) is measured in `field`, the panel's width over `G.panelRatio` times `appsSearchScale`, so
+// at the defaults the pill is the same share of the panel's width whatever the screen. Every other measure is a ratio of its side, so the panel keeps
+// the proportions of the real one. The text sizes never go under their minimums.
 function layout(width, height, G, scale, searchScale) {
-  function side(ratio, setting) {
-    var percent = typeof setting === "number" && isFinite(setting) && setting > 0 ? setting : 100;
-    return Math.max(G.minIcon, Math.min(G.maxIcon, Math.round(width * ratio * percent / 100)));
-  }
-  var icon = side(G.iconRatio, scale);
-  var field = side(G.searchRatio, searchScale);
+  function percent(setting) { return typeof setting === "number" && isFinite(setting) && setting > 0 ? setting : 100; }
+  var icon = Math.max(G.minIcon, Math.min(G.maxIcon, Math.round(width * G.iconRatio * percent(scale) / 100)));
   function px(ratio) { return Math.round(icon * ratio); }
-  function fpx(ratio) { return Math.round(field * ratio); }
   var pad = px(G.pad);
   var panelWidth = Math.min(width, px(G.panelRatio));
+  var field = panelWidth / G.panelRatio * percent(searchScale) / 100;
+  function fpx(ratio) { return Math.round(field * ratio); }
   var content = panelWidth - 2 * pad;
   var pill = fpx(G.pillHeight);
   var gap = fpx(G.pillGap);
   var maxHeight = Math.round(height * G.heightShare);
   return {
     icon: icon, pad: pad, radius: px(G.radius), panelWidth: panelWidth, panelHeight: Math.min(px(G.panelHeight), maxHeight - pill - gap),
-    pillWidth: fpx(G.pillWidth), pillHeight: pill, pillGap: gap, content: content, column: Math.floor(content / G.columns), fieldFont: Math.max(G.minFieldFont, fpx(G.fieldFont)), glyph: fpx(G.glyph),
+    pillWidth: Math.min(panelWidth, fpx(G.pillWidth)), pillHeight: pill, pillGap: gap, content: content, column: Math.floor(content / G.columns), fieldFont: Math.max(G.minFieldFont, fpx(G.fieldFont)), glyph: fpx(G.glyph),
     chipTop: fpx(G.chipTop), chipHeight: fpx(G.chipHeight), chipFont: Math.max(G.minFont, fpx(G.chipFont)), chipPad: fpx(G.chipPad), chipGap: fpx(G.chipGap), gridTop: px(G.gridTop),
     labelFont: Math.max(G.minFont, px(G.labelFont)), labelTop: px(G.labelTop), labelHeight: px(G.labelHeight), rowGap: px(G.rowGap), leadBottom: px(G.leadBottom),
     restTop: px(G.restTop), bottom: px(G.bottom), outline: px(G.outline), outlineRadius: px(G.outlineRadius),
+    barWidth: Math.max(2, px(G.barWidth)), barInset: px(G.barInset),
   };
 }
 

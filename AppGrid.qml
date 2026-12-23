@@ -332,7 +332,7 @@ Item {
 
               width: label.implicitWidth + grid.lay.chipPad * 2
               height: grid.lay.chipHeight
-              radius: Math.round(height * 0.3)
+              radius: Math.round(height * grid.cfg.chipRadius)
               color: chip.on ? grid.paint(grid.tokens.menuTextDim) : grid.paint(grid.tokens.menuSep)
 
               Text {
@@ -452,17 +452,20 @@ Item {
           }
         }
 
-        // The scrollbar: thin, rounded, translucent, inset from the panel's edge (only while there is more than fits).
+        // The scrollbar: thin, rounded, translucent, inset from the panel's edge (only while there is more than fits); its track runs from the
+        // chips' bottom to the panel's rounded end.
         Rectangle {
+          readonly property real trackTop: grid.lay.chipTop + grid.lay.chipHeight + Math.round(grid.lay.gridTop * 0.2)
+          readonly property real room: panel.height - trackTop - grid.lay.radius
           visible: scroller.contentHeight > scroller.height
           parent: panel
-          x: panel.width - width - Math.round(grid.lay.pad * 0.4)
-          y: scroller.y + 2 + (scroller.height - 4 - height) * (scroller.contentHeight > scroller.height ? scroller.contentY / (scroller.contentHeight - scroller.height) : 0)
-          width: 3
-          height: Math.max(16, (scroller.height - 4) * scroller.height / scroller.contentHeight)
-          radius: 1.5
+          x: panel.width - width - grid.lay.barInset
+          y: trackTop + (room - height) * (scroller.contentHeight > scroller.height ? scroller.contentY / (scroller.contentHeight - scroller.height) : 0)
+          width: grid.lay.barWidth
+          height: Math.max(width * 4, room * scroller.height / scroller.contentHeight)
+          radius: width / 2
           color: grid.paint(grid.tokens.menuTextDim)
-          opacity: 0.7
+          opacity: grid.cfg.barOpacity
         }
       }
     }
