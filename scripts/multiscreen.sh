@@ -61,11 +61,11 @@ check() {
   wait_for "follow: on the other screen" ".displays.current == \"$other\" and .displays.phase == \"idle\"" 5
   # A menu open on the screen that is pulled out closes with it (it holds the keyboard exclusively while it is open: DockMenuHost.qml).
   local tile
-  tile=$(layout | jq -c '.tiles[0] | {x: (.x + .width / 2 | floor), y: (.y + .height / 2 | floor)}')
+  tile=$(layout | jq -c '.tiles[1] | {x: (.x + .width / 2 | floor), y: (.y + .height / 2 | floor)}')
   "$dev" rpress "$((1280 + $(jq -r .x <<<"$tile")))" "$(jq -r .y <<<"$tile")"
-  wait_for "menu: a right click on a tile of the other screen opens it there" ".menu == { shown: true, screen: \"$other\" }"
+  wait_for "menu: a right click on a tile of the other screen opens it there" ".menu.shown == true and .menu.screen == \"$other\""
   "$dev" unplug "$other" >/dev/null
-  wait_for "menu: its screen is pulled out, the menu closes (and with it the keyboard grab)" '.menu == { shown: false, screen: "" }'
+  wait_for "menu: its screen is pulled out, the menu closes (and with it the keyboard grab)" '.menu.shown == false and .menu.screen == ""'
   wait_for "hot-plug: the screen with the dock is pulled out, the dock falls back to the main display" ".displays | .current == \"$main\" and .phase == \"idle\" and (.screens | length) == 1 and .instances == [\"$main\"]"
   "$dev" plug >/dev/null
   wait_for "hot-plug: a screen plugged in gets an edge" '.displays | (.screens | length) == 2 and (.edges | length) == 1'
@@ -87,7 +87,7 @@ check() {
   wait_for "edge: auto-hide hides the dock again" '.autohide | .hidden and .tuck > 100' 5
   "$dev" at 640 799
   wait_for "edge: the pointer on the bottom row shows it" '.autohide | .hidden == false and .tuck == 0' 5
-  tile=$(layout | jq -c '.tiles[0] | {x: (.x + .width / 2 | floor)}')
+  tile=$(layout | jq -c '.tiles[1] | {x: (.x + .width / 2 | floor)}')
   "$dev" at "$(jq -r .x <<<"$tile")" 799
   sleep 0.6
   "$dev" rpress "$(jq -r .x <<<"$tile")" 799
