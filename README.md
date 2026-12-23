@@ -78,6 +78,16 @@ In this plugin's entry of `~/.config/omarchy/shell.json` (read live):
 
 `magnify` is the biggest tile in px (0 is off). `colorScheme` is `theme`, `dark` or `light`. `displays` is `follow` or `all`. `position` is `bottom`, `left` or `right`. Without `pins` it pins the first installed terminal, browser and file manager. Dragging and `Keep in Dock` write `pins` (the shell saves it, only this plugin's entry changes); the recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`. Every value is checked; a bad one falls back to its default.
 
+To change them without editing the file, run `bin/startdock-set` (it checks each value, edits only this plugin's entry in one atomic write, and asks the shell to reload):
+
+```
+bin/startdock-set                         # show what is in effect
+bin/startdock-set position left           # bottom | left | right
+bin/startdock-set displays all size 40    # several at once (KEY VALUE or KEY=VALUE)
+bin/startdock-set autohide on
+bin/startdock-set reset position          # back to the default (no key: all settings, pins kept)
+```
+
 ## Blur and space
 
 The shelf is see-through and Hyprland blurs behind it: at start, and after each config reload, the plugin adds a layer rule for each of its surfaces (`omarchy-startdock`, and `omarchy-startdock-menu` for the menu), the way StartBar does for its own. The dock takes no screen space of its own: windows are not moved for it ([docs/SPEC.md](docs/SPEC.md) "Space" says why).

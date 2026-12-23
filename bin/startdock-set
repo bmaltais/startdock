@@ -1,0 +1,126 @@
+#!/usr/bin/env node
+// startdock-set: show or change StartDock's settings in the shell config, safely.
+//   startdock-set                       show the settings in effect
+//   startdock-set position left         set one or more (KEY VALUE ... or KEY=VALUE ...)
+//   startdock-set reset [KEY ...]       back to the default (all settings, not the pins, when no key)
+// Unlike the plugin, which falls back to the default on a bad value, this refuses it. Pins are left alone.
+// The write is one atomic replace of the real file (symlinks followed, mode kept). STARTDOCK_SHELL_JSON points it at another file
+// (and then no reload is asked of the shell); --no-reload skips the reload.
+"use strict";
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const cp = require("node:child_process");
+require(path.join(__dirname, "..", "test", "qmlimport.js"));
+const C = require("../DockConfig.js");
+
+const ID = "io.github.bmaltais.startdock";
+const SPEC = {
+  size: { kind: "int", lo: C.MIN_SIZE, hi: C.MAX_SIZE },
+  magnify: { kind: "int", lo: 0, hi: C.MAX_MAGNIFY, note: "0 is off" },
+  bounce: { kind: "bool" },
+  indicators: { kind: "bool" },
+  recents: { kind: "bool" },
+  autohide: { kind: "bool" },
+  colorScheme: { kind: "enum", values: ["theme", "dark", "light"] },
+  displays: { kind: "enum", values: ["follow", "all"] },
+  position: { kind: "enum", values: ["bottom", "left", "right"] },
+};
+const KEYS = Object.keys(SPEC);
+
+function die(message) { console.error("startdock-set: " + message); process.exit(1); }
+
+function usage() {
+  const lines = KEYS.map((k) => {
+    const s = SPEC[k];
+    const what = s.kind === "int" ? `${s.lo}-${s.hi}${s.note ? ", " + s.note : ""}` : s.kind === "bool" ? "true|false" : s.values.join("|");
+    return `  ${k.padEnd(11)} ${what}`;
+  });
+  return "usage: startdock-set [KEY VALUE ... | KEY=VALUE ... | reset [KEY ...]] [--no-reload]\n" + lines.join("\n");
+}
+
+function parseValue(key, text) {
+  const s = SPEC[key];
+  if (s.kind === "int") {
+    if (!/^\d{1,4}$/.test(text) || +text < s.lo || +text > s.hi) die(`${key} must be a whole number from ${s.lo} to ${s.hi}, not "${text}"`);
+    return +text;
+  }
+  if (s.kind === "bool") {
+    if (/^(true|on|yes|1)$/i.test(text)) return true;
+    if (/^(false|off|no|0)$/i.test(text)) return false;
+    die(`${key} must be true or false, not "${text}"`);
+  }
+  if (s.values.indexOf(text) < 0) die(`${key} must be one of ${s.values.join(", ")}, not "${text}"`);
+  return text;
+}
+
+// KEY VALUE and KEY=VALUE pairs, in order: [[key, text], ...]
+function pairs(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const eq = args[i].indexOf("=");
+    let key = eq > 0 ? args[i].slice(0, eq) : args[i];
+    if (!SPEC[key]) die(`unknown setting "${key}"\n${usage()}`);
+    let text;
+    if (eq > 0) text = args[i].slice(eq + 1);
+    else if (i + 1 < args.length) text = args[++i];
+    else die(`${key} needs a value`);
+    out.push([key, text]);
+  }
+  return out;
+}
+
+const override = process.env.STARTDOCK_SHELL_JSON;
+const file = fs.realpathSync(override || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "omarchy", "shell.json"));
+
+function load() {
+  let config;
+  try { config = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { die(`cannot read ${file}: ${e.message}`); }
+  const entry = C.findPluginEntry(config, ID);
+  if (!entry) die(`StartDock has no entry in ${file}: enable it first (omarchy plugin enable ${ID})`);
+  return { config, entry };
+}
+
+function show(entry) {
+  const view = C.effectiveView(entry);
+  for (const k of KEYS) console.log(`${k.padEnd(11)} ${view[k]}${Object.prototype.hasOwnProperty.call(entry, k) ? "" : "  (default)"}`);
+  console.log(`${"pins".padEnd(11)} ${Array.isArray(entry.pins) ? entry.pins.length + " set" : "(default: first terminal, browser, file manager)"}`);
+}
+
+// One atomic replace, then read back: the shell and other tools edit this file too.
+function save(config) {
+  const tmp = path.join(path.dirname(file), `.${path.basename(file)}.startdock-set.${process.pid}`);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(config, null, 2) + "\n", { mode: fs.statSync(file).mode & 0o777 });
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.unlinkSync(tmp); } catch (_) { /* gone already */ }
+    die(`cannot write ${file}: ${e.message}`);
+  }
+}
+
+function reload(skip) {
+  if (skip || override) return;
+  const r = cp.spawnSync("omarchy-shell", ["-q", "shell", "reloadConfig"], { stdio: "ignore", timeout: 15000 });
+  if (r.error || r.status !== 0) console.error("startdock-set: saved, but the shell did not take a reload: run `omarchy-shell -q shell reloadConfig`");
+}
+
+const argv = process.argv.slice(2);
+const noReload = argv.includes("--no-reload");
+const args = argv.filter((a) => a !== "--no-reload");
+if (args.includes("-h") || args.includes("--help")) { console.log(usage()); process.exit(0); }
+
+const state = load();
+if (args.length === 0) { show(state.entry); process.exit(0); }
+
+if (args[0] === "reset") {
+  const keys = args.slice(1);
+  for (const k of keys) if (!SPEC[k]) die(`unknown setting "${k}"\n${usage()}`);
+  for (const k of keys.length ? keys : KEYS) delete state.entry[k];
+} else {
+  for (const [key, text] of pairs(args)) state.entry[key] = parseValue(key, text);
+}
+save(state.config);
+const after = load();
+show(after.entry);
+reload(noReload);
