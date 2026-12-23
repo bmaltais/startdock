@@ -94,9 +94,16 @@ test("beside a left or right dock's tile the panel opens on the screen's inner s
   assert.equal(Menu.place("left", { x: 4, y: 300, width: 50, height: 50 }, 990, 100, screen, 8, 10).x, 8);
 });
 
-test("a submenu opens to the right unless that leaves the screen", () => {
-  assert.equal(Menu.submenuSide(100, 200, 150, 1000, 8), "right");
-  assert.equal(Menu.submenuSide(700, 200, 150, 1000, 8), "left");
+test("a bottom dock's submenu opens to the right unless that leaves the screen", () => {
+  assert.equal(Menu.submenuSide("bottom", 100, 200, 150, 1000, 8), "right");
+  assert.equal(Menu.submenuSide("bottom", 700, 200, 150, 1000, 8), "left");
+});
+
+test("a side dock's submenu opens away from the screen's edge whatever the room, never over the tile or the column", () => {
+  for (const x of [8, 100, 700, 780]) {
+    assert.equal(Menu.submenuSide("left", x, 200, 150, 1000, 8), "right");
+    assert.equal(Menu.submenuSide("right", x, 200, 150, 1000, 8), "left");
+  }
 });
 
 test("Keep in Dock is off for an app whose id cannot be saved as a pin", () => {

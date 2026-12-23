@@ -107,8 +107,12 @@ function place(position, tile, w, h, screen, margin, gap) {
            y: Math.min(Math.max(y, margin), Math.max(margin, screen.height - h - margin)) };
 }
 
-// Which side a submenu of width `w` opens on, from the panel's x and width in a surface `screenW` wide: "right" unless it would not fit.
-function submenuSide(panelX, panelW, w, screenW, margin) {
+// Which side a submenu of width `w` opens on, from the panel's x and width in a surface `screenW` wide, for a dock at `position`: a bottom dock's
+// opens to the right unless it would not fit; a side dock's always opens away from the screen's edge (to the right of a left dock's panel, to the
+// left of a right dock's), so it never covers the tile or the column the panel is beside.
+function submenuSide(position, panelX, panelW, w, screenW, margin) {
+  var inward = DockPosition.inward(position);
+  if (inward !== "up") return inward;
   return panelX + panelW + w + margin <= screenW ? "right" : "left";
 }
 

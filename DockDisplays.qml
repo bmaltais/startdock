@@ -52,7 +52,11 @@ Item {
   }
 
   onModeChanged: displays.sync()
-  onPositionChanged: displays.sync()
+  // The strips move to another edge: what the pointer was doing on the old ones is no longer true.
+  onPositionChanged: {
+    displays.edgeNear = ({})
+    displays.sync()
+  }
 
   Connections {
     target: Quickshell

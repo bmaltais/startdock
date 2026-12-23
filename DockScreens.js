@@ -116,7 +116,9 @@ function reconcile(state, mode, screens, position) {
   var current = has(ok, state.current) ? state.current : start;
   var changes = { mode: validMode(mode), position: pos, names: list, eligible: ok, main: pickMain(screens), home: start, current: current,
     hovered: state.hovered.filter(function (h) { return has(ok, h); }) };
-  var reset = current !== state.current || validMode(mode) === "all" || (state.phase === "leaving" && !has(ok, state.target));
+  // The strips are on another edge now: the pointer on one of the old ones counts for nothing.
+  if (pos !== state.position) changes.hovered = [];
+  var reset = pos !== state.position || current !== state.current || validMode(mode) === "all" || (state.phase === "leaving" && !has(ok, state.target));
   if (reset) {
     changes.phase = "idle";
     changes.target = "";

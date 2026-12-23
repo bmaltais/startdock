@@ -168,3 +168,43 @@ test("the hover label and the dock's own drop distance work in the frame: a drag
     assert.equal(R.offShelf(shelf.x + 20, shelf.y + 4, shelf, size), false, p);
   }
 });
+
+test("the exclusion mode: the bottom dock respects a bar's room, a side dock ignores it", () => {
+  assert.deepEqual(P.POSITIONS.map(P.exclusion), ["normal", "ignore", "ignore"]);
+  assert.equal(P.exclusion("top"), "normal");
+});
+
+test("a monitor's reserved margins are read from Hyprland's object, 0 where missing or wrong", () => {
+  assert.deepEqual(P.reservedOf({ reserved: [0, 26, 0, 12] }), { left: 0, top: 26, right: 0, bottom: 12 });
+  for (const bad of [null, undefined, {}, { reserved: "x" }, { reserved: [] }]) assert.deepEqual(P.reservedOf(bad), { left: 0, top: 0, right: 0, bottom: 0 });
+  assert.deepEqual(P.reservedOf({ reserved: [-1, NaN, "3", 4] }), { left: 0, top: 0, right: 0, bottom: 4 });
+});
+
+test("the bar's margins at the ends of the dock's edge are left out of the edge strip, for every position", () => {
+  const reserved = { left: 30, top: 26, right: 10, bottom: 12 };
+  assert.deepEqual(P.stripReserve("bottom", reserved), { start: 30, end: 10 });
+  assert.deepEqual(P.stripReserve("left", reserved), { start: 26, end: 12 });
+  assert.deepEqual(P.stripReserve("right", reserved), { start: 26, end: 12 });
+  // a side strip under a 26 px top bar: with no dock span it is the screen's edge below the bar, nothing in the bar's rows
+  assert.deepEqual(A.edgeSpans(800, null, P.stripReserve("left", { left: 0, top: 26, right: 0, bottom: 0 })), [{ x: 26, width: 774 }, { x: 800, width: 0 }]);
+  // with the dock's span carved out as well, the pieces tile the edge between the bar's margins and the shelf, and never touch either
+  const spans = A.edgeSpans(800, { x: 322, width: 156 }, { start: 26, end: 12 });
+  assert.deepEqual(spans, [{ x: 26, width: 296 }, { x: 478, width: 310 }]);
+  // a dock span inside a margin, or a margin as long as the edge, leaves nothing wrong
+  assert.deepEqual(A.edgeSpans(800, { x: 0, width: 100 }, { start: 26, end: 0 }), [{ x: 26, width: 0 }, { x: 100, width: 700 }]);
+  assert.deepEqual(A.edgeSpans(800, null, { start: 500, end: 500 }), [{ x: 500, width: 0 }, { x: 500, width: 0 }]);
+  assert.deepEqual(A.edgeSpans(800, { x: 322, width: 156 }, { start: 0, end: 0 }), A.edgeSpans(800, { x: 322, width: 156 }));
+});
+
+test("a side dock's label may use the screen below the bar and above what the bottom keeps; the bottom dock's surface is already the usable area", () => {
+  const reserved = { left: 0, top: 26, right: 0, bottom: 12 };
+  assert.deepEqual(P.usable("left", 1280, 800, reserved), { top: 26, bottom: 788 });
+  assert.deepEqual(P.usable("right", 1280, 800, reserved), { top: 26, bottom: 788 });
+  assert.deepEqual(P.usable("bottom", 1280, 774, reserved), { top: 0, bottom: 774 });
+});
+
+test("the surface: the bottom dock anchored to the bottom and the two sides (and given the screen's height), a side dock to all four edges", () => {
+  assert.deepEqual(P.surfaceAnchors("bottom"), { top: false, bottom: true, left: true, right: true });
+  assert.deepEqual(P.surfaceAnchors("left"), { top: true, bottom: true, left: true, right: true });
+  assert.deepEqual(P.surfaceAnchors("right"), { top: true, bottom: true, left: true, right: true });
+});

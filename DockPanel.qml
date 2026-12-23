@@ -120,6 +120,10 @@ Item {
   // How far from the screen's edge the biggest tile reaches.
   readonly property real topReach: DockGeometry.tileRise(panel.size) + Math.max(panel.size, panel.view.magnify) + 4
 
+  // What a bar keeps of this screen (Hyprland's `reserved`), and so the room a side dock's label may use down the screen.
+  readonly property var reserved: DockPosition.reservedOf(panel.monitor ? panel.monitor.lastIpcObject : null)
+  readonly property var room: DockPosition.usable(panel.position, panel.width, panel.height, panel.reserved)
+
   // The caret's tip, where the label points, on the screen: the tile's centre along the row, and across the chip's gap from the shelf's far
   // side or from the magnified tile's, when that is further out.
   readonly property real tipAcross: Math.min(panel.shelfY, panel.tileTop + panel.size - panel.size * (panel.hovered >= 0 ? panel.lay.scales[panel.hovered] : 1))
@@ -201,6 +205,8 @@ Item {
     side: DockPosition.inward(panel.position)
     boundsWidth: panel.width
     boundsHeight: panel.height
+    boundsTop: panel.room.top
+    boundsBottom: panel.room.bottom
     pointX: panel.tip.x
     pointY: panel.tip.y
     size: panel.size

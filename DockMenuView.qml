@@ -277,8 +277,9 @@ Item {
     selected: menu.subCurrent
     visible: menu.shown && menu.subOpen
     // Level with the Options row, to the side of the panel that has room.
-    readonly property string side: DockMenu.submenuSide(main.x, main.width, sub.width, menu.width, menu.cfg.margin)
-    x: sub.side === "right" ? main.x + main.width - menu.cfg.submenuOverlap : main.x - sub.width + menu.cfg.submenuOverlap
+    readonly property string side: DockMenu.submenuSide(menu.position, main.x, main.width, sub.width, menu.width, menu.cfg.margin)
+    x: Math.max(menu.cfg.margin, Math.min(menu.width - sub.width - menu.cfg.margin,
+      sub.side === "right" ? main.x + main.width - menu.cfg.submenuOverlap : main.x - sub.width + menu.cfg.submenuOverlap))
     y: main.y + menu.cfg.inset + menu.rowTop(menu.current) - menu.cfg.inset
     onHovered: function (index) { menu.subCurrent = index }
     onPicked: function (index) { menu.choose(menu.submenuRows[index]) }

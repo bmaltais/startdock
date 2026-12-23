@@ -19,6 +19,9 @@ Item {
   property real pointY: 0
   property real boundsWidth: 0
   property real boundsHeight: 0
+  // The room the label may use down the screen (a side dock's): below what a bar keeps at the top, above what it keeps at the bottom.
+  property real boundsTop: 0
+  property real boundsBottom: boundsHeight
   property color chipColor: "black"
   property color chipEdge: "transparent"
   property color textColor: "white"
@@ -37,7 +40,7 @@ Item {
   width: label.beside ? chip.width + caretHeight : chip.width
   height: label.beside ? chip.height : chip.height + caretHeight
   x: label.side === "right" ? pointX : label.side === "left" ? pointX - width : Math.max(4, Math.min(boundsWidth - width - 4, pointX - width / 2))
-  y: label.beside ? Math.max(4, Math.min(boundsHeight - height - 4, pointY - height / 2)) : pointY - height
+  y: label.beside ? Math.max(boundsTop + 4, Math.min(boundsBottom - height - 4, pointY - height / 2)) : pointY - height
   opacity: shown && text !== "" ? 1 : 0
   visible: opacity > 0
   Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
@@ -82,9 +85,11 @@ Item {
   // (about its own centre, which is put on the chip's edge).
   Shape {
     id: caret
+    // Along the chip's edge the caret follows the tile, but stays inside the chip's straight part (clear of its rounded corners).
+    readonly property real keep: chip.radius + label.caretWidth / 2
     readonly property real centreX: label.side === "right" ? label.caretHeight / 2 : label.side === "left" ? chip.width + label.caretHeight / 2
-      : label.pointX - label.x
-    readonly property real centreY: label.beside ? label.pointY - label.y : chip.height + label.caretHeight / 2
+      : Math.max(caret.keep, Math.min(chip.width - caret.keep, label.pointX - label.x))
+    readonly property real centreY: label.beside ? Math.max(caret.keep, Math.min(chip.height - caret.keep, label.pointY - label.y)) : chip.height + label.caretHeight / 2
     x: caret.centreX - label.caretWidth / 2
     y: caret.centreY - label.caretHeight / 2
     width: label.caretWidth

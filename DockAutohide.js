@@ -41,14 +41,17 @@ function covered(windows, workspace) {
   return false;
 }
 
-// The part of a screen's edge strip that takes the pointer: `width` is the strip's, `block` the span the dock itself covers ({ x, width }, null
-// when the dock is not at rest there: hidden, sliding). The strip is mapped above the dock, so over that span it would take the clicks that
-// are the dock's own (the bottom pixel row belongs to the dock: docs/SPEC.md "Auto-hide"). Returns [left, right], each { x, width } (width 0: none).
-function edgeSpans(width, block) {
-  if (!block || block.width <= 0) return [{ x: 0, width: width }, { x: width, width: 0 }];
-  var from = Math.max(0, Math.min(width, block.x));
-  var to = Math.max(from, Math.min(width, block.x + block.width));
-  return [{ x: 0, width: from }, { x: to, width: width - to }];
+// The part of a screen's edge strip that takes the pointer: `length` is the strip's, `block` the span the dock itself covers ({ x, width }, null
+// when the dock is not at rest there: hidden, sliding), `reserve` ({ start, end }, default none) the margins at its two ends that a bar keeps. The
+// strip is mapped above the dock, so over the dock's span it would take the clicks that are the dock's own (the edge row belongs to the dock:
+// docs/SPEC.md "Auto-hide"), and above a bar's, those of the bar: both are left out. Returns [first, second], each { x, width } (width 0: none).
+function edgeSpans(length, block, reserve) {
+  var from0 = Math.max(0, Math.min(length, reserve && reserve.start > 0 ? reserve.start : 0));
+  var to1 = Math.max(from0, Math.min(length, length - (reserve && reserve.end > 0 ? reserve.end : 0)));
+  if (!block || block.width <= 0) return [{ x: from0, width: to1 - from0 }, { x: to1, width: 0 }];
+  var from = Math.max(from0, Math.min(to1, block.x));
+  var to = Math.max(from, Math.min(to1, block.x + block.width));
+  return [{ x: from0, width: from - from0 }, { x: to, width: to1 - to }];
 }
 
 // The rectangle of one piece of the strip ({ x, width } along it, from edgeSpans) inside a strip `width` x `height`: the strip runs along the bottom

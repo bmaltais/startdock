@@ -73,9 +73,41 @@ function stripAnchors(position) {
   return { left: position !== "right", right: position !== "left", top: vertical(position), bottom: true };
 }
 
+// How the dock's surface treats the room other layer surfaces keep (a bar's exclusive zone): "normal" respects it (the surface is the usable area,
+// as before), "ignore" does not (the surface is exactly the screen). The bottom dock stays "normal": over a bar that reserves the bottom it must
+// stand above it, not over it. A side dock is "ignore": a top bar would push its surface down and shorten it, off the screen's middle, and the
+// pixels of `layout` would no longer be the screen's.
+function exclusion(position) { return vertical(position) ? "ignore" : "normal"; }
+
+// Which edges the dock's surface is anchored to. The bottom dock's is anchored to the bottom, left and right and is as tall as the screen (an explicit
+// height, as in slices 1 to 2b: placed on the screen's bottom, so its pixels are the screen's even beside a bar); a side dock's is anchored on all
+// four edges (the screen, with the room others keep ignored: `exclusion`).
+function surfaceAnchors(position) { return { top: vertical(position), bottom: true, left: true, right: true }; }
+
+// A monitor's reserved margins from Hyprland's own object ({ reserved: [left, top, right, bottom] }): { left, top, right, bottom }, 0 when missing.
+function reservedOf(monitor) {
+  // (not Array.isArray: the shell hands the list over as a sequence wrapper, which says it is not one)
+  var r = monitor && monitor.reserved && typeof monitor.reserved.length === "number" ? monitor.reserved : [];
+  var n = function (v) { return typeof v === "number" && isFinite(v) && v > 0 ? v : 0; };
+  return { left: n(r[0]), top: n(r[1]), right: n(r[2]), bottom: n(r[3]) };
+}
+
+// The margins at the two ends of the dock's edge that a bar keeps ({ start, end }, along the edge: top and bottom for a side, left and right for the
+// bottom). The edge strip is the whole screen's edge, a layer above the bar's surface, so over these it would take the bar's clicks.
+function stripReserve(position, reserved) {
+  return vertical(position) ? { start: reserved.top, end: reserved.bottom } : { start: reserved.left, end: reserved.right };
+}
+
+// The room a side dock's label may use on the screen, from the surface's own size: the screen less what a bar keeps (a bottom dock's surface is
+// already the usable area).
+function usable(position, width, height, reserved) {
+  if (!vertical(position)) return { top: 0, bottom: height };
+  return { top: reserved.top, bottom: Math.max(reserved.top, height - reserved.bottom) };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     POSITIONS: POSITIONS, DEFAULT_POSITION: DEFAULT_POSITION, valid: valid, vertical: vertical, frame: frame, linear: linear, toScreen: toScreen,
-    rectToScreen: rectToScreen, frameMatrix: frameMatrix, uprightMatrix: uprightMatrix, inward: inward, stripAnchors: stripAnchors,
+    rectToScreen: rectToScreen, frameMatrix: frameMatrix, uprightMatrix: uprightMatrix, inward: inward, stripAnchors: stripAnchors, exclusion: exclusion, surfaceAnchors: surfaceAnchors, reservedOf: reservedOf, stripReserve: stripReserve, usable: usable,
   };
 }

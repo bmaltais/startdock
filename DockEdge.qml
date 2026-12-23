@@ -15,8 +15,10 @@ Item {
   property var block: null
   // The strip runs down a side edge (the dock is on the left or the right) instead of along the bottom: its length is its height.
   property bool vertical: false
+  // The margins at the strip's two ends that a bar keeps ({ start, end }): left out of the strip, so the bar's own clicks are not lost.
+  property var reserve: ({ start: 0, end: 0 })
   // `block` and the spans are along the strip, whichever way it runs.
-  readonly property var spans: DockAutohide.edgeSpans(edge.vertical ? edge.height : edge.width, edge.block)
+  readonly property var spans: DockAutohide.edgeSpans(edge.vertical ? edge.height : edge.width, edge.block, edge.reserve)
   readonly property var mask: Region {
     Region { item: firstSpan }
     Region { item: lastSpan }

@@ -10,6 +10,7 @@ import Quickshell.Hyprland
 
 import qs.Commons as Commons
 import "DockModel.js" as DockModel
+import "DockGeometry.js" as DockGeometry
 import "DockBounce.js" as DockBounce
 import "DockStyle.js" as DockStyle
 import "DockHyprland.js" as DockHyprland
@@ -79,6 +80,8 @@ Item {
       id: strip
       required property var modelData
       readonly property var corners: DockPosition.stripAnchors(root.view.position)
+      // What a bar keeps of this screen (Hyprland's own `reserved` of its monitor): left out of the strip, which is a layer above the bar.
+      readonly property var reserved: DockPosition.reservedOf(Hyprland.monitorFor(strip.modelData)?.lastIpcObject)
       screen: strip.modelData
       visible: edge.active
       color: "transparent"
@@ -99,6 +102,7 @@ Item {
         id: edge
         anchors.fill: parent
         vertical: DockPosition.vertical(root.view.position)
+        reserve: DockPosition.stripReserve(root.view.position, strip.reserved)
         active: displays.edgeActive(strip.modelData.name)
         block: displays.edgeBlock(strip.modelData.name)
         onTouched: displays.edgeEntered(strip.modelData.name)
@@ -111,10 +115,22 @@ Item {
     target: Hyprland
     function onRawEvent(event) {
       if (event.name === "configreloaded") Quickshell.execDetached(DockStyle.glassRule())
+      // A bar coming or going changes what its screen keeps (`reserved`): read it again, for the edge strips and the label. Hyprland updates it after
+      // the event, so a moment later.
+      else if (event.name === "openlayer" || event.name === "closelayer") reservedTimer.restart()
     }
   }
 
-  Component.onCompleted: Quickshell.execDetached(DockStyle.glassRule())
+  Timer {
+    id: reservedTimer
+    interval: 300
+    onTriggered: Hyprland.refreshMonitors()
+  }
+
+  Component.onCompleted: {
+    Quickshell.execDetached(DockStyle.glassRule())
+    Hyprland.refreshMonitors()
+  }
 
   IconResolver { id: icons }
 
@@ -206,6 +222,7 @@ Item {
       report.menu = menu.report()
       report.autohide = { enabled: root.view.autohide, hidden: panel.hidden, tuck: panel.tuck, covered: panel.covered }
       report.screen.name = panel.screen ? panel.screen.name : ""
+      report.reserved = panel.reserved
       return JSON.stringify(report)
     }
   }
@@ -250,16 +267,18 @@ Item {
       WlrLayershell.namespace: DockStyle.NAMESPACE
       WlrLayershell.layer: WlrLayer.Top
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-      // No room of its own: windows are not moved for the dock (docs/SPEC.md "Space"). And it ignores the room others keep (a bar on the top edge):
-      // the surface is exactly the screen, so the dock is centred on the screen and the report's pixels are the screen's (a surface pushed below a
-      // bar would be shorter, and a side dock's row would sit off the middle by half the bar's height).
-      exclusionMode: ExclusionMode.Ignore
+      // No room of its own: windows are not moved for the dock (docs/SPEC.md "Space"). A bottom dock respects the room others keep (a bar), as it
+      // always did; a side dock ignores it, so its surface is exactly the screen and the dock is centred on the screen (DockPosition.exclusion).
+      exclusionMode: DockPosition.exclusion(root.view.position) === "ignore" ? ExclusionMode.Ignore : ExclusionMode.Normal
 
+      // As big as the screen: a bottom dock is anchored to the bottom, left and right and given the screen's height, a side dock to all four edges.
+      readonly property var surface: DockPosition.surfaceAnchors(root.view.position)
+      implicitHeight: Math.max(DockGeometry.windowHeight(root.size, root.view.magnify), win.screen ? win.screen.height : 0)
       anchors {
-        top: true
-        bottom: true
-        left: true
-        right: true
+        top: win.surface.top
+        bottom: win.surface.bottom
+        left: win.surface.left
+        right: win.surface.right
       }
 
       // Only the shelf's column (and the magnify band while the pointer is on it) takes the pointer; while the dock slides or is hidden, nothing.

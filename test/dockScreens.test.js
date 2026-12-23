@@ -227,3 +227,12 @@ test("a screen unplugged under a side dock: it falls back to the home screen of 
   const plugged = S.reconcile(S.newState("follow", [scr("A", 0, 0)], "left"), "follow", [scr("A", 0, 0), scr("Z", -1920, 0)], "left");
   assert.equal(plugged.current, "Z");
 });
+
+test("a change of position drops what the pointer was doing on the old edge strips (hovered, dwell)", () => {
+  let st = S.newState("follow", stack, "bottom");
+  st = S.touch(st, "B", 0);
+  assert.deepEqual(st.hovered, ["B"]);
+  st = S.reconcile(st, "follow", stack, "left");
+  assert.deepEqual(st.hovered, []);
+  assert.equal(st.dwell, null);
+});
