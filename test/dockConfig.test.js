@@ -4,7 +4,7 @@ const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, colorScheme: "theme", pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, colorScheme: "theme", displays: "follow", autohide: false, pins: null });
   }
 });
 
@@ -81,4 +81,13 @@ test("entryWithPins changes only pins: every other key and the id stay, the inpu
 test("unsavablePins names the ids a pin list read back would silently drop", () => {
   assert.deepEqual(C.unsavablePins(["a", "org.x.Y", "b c", "../x", "", "foo.desktop"]), ["b c", "../x", "", "foo.desktop"]);
   assert.deepEqual(C.unsavablePins(["a", "b"]), []);
+});
+
+test("displays is follow or all, follow by default; autohide is a boolean, off by default", () => {
+  assert.equal(C.effectiveView({}).displays, "follow");
+  assert.equal(C.effectiveView({ displays: "all" }).displays, "all");
+  for (const bad of ["both", "ALL", 1, true, null, [], {}]) assert.equal(C.effectiveView({ displays: bad }).displays, "follow");
+  assert.equal(C.effectiveView({}).autohide, false);
+  assert.equal(C.effectiveView({ autohide: true }).autohide, true);
+  for (const bad of ["yes", 1, null]) assert.equal(C.effectiveView({ autohide: bad }).autohide, false);
 });

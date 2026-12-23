@@ -2,7 +2,7 @@
 // and via `require` under Node.
 //
 // They live in the plugin's own entry in the shell config's `plugins[]` array: `{ id: "io.github.bmaltais.startdock", size, magnify,
-// bounce, indicators, recents, colorScheme, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
+// bounce, indicators, recents, colorScheme, displays, autohide, pins }`. This is the one place that knows the keys and their defaults; anything missing or hand-edited
 // into something unusable falls back to the default.
 
 var DEFAULT_SIZE = 36;
@@ -11,6 +11,7 @@ var MAX_SIZE = 128;
 var DEFAULT_MAGNIFY = 54;
 var MAX_MAGNIFY = 160;
 var SCHEMES = ["theme", "dark", "light"];
+var DISPLAYS = ["follow", "all"];   // DockScreens.js: one dock that follows the pointer between screens (the default, as macOS), or one on each
 
 // What a dock starts with when `pins` is not in the entry: the first installed app of each kind (desktop ids, most likely first).
 var DEFAULT_PIN_CANDIDATES = [
@@ -75,6 +76,8 @@ function effectiveView(entry) {
     indicators: booleanOr(source.indicators, true),
     recents: booleanOr(source.recents, true),
     colorScheme: SCHEMES.indexOf(source.colorScheme) >= 0 ? source.colorScheme : "theme",
+    displays: DISPLAYS.indexOf(source.displays) >= 0 ? source.displays : DISPLAYS[0],
+    autohide: booleanOr(source.autohide, false),
     pins: Array.isArray(source.pins) ? pinList(source.pins) : null,
   };
 }

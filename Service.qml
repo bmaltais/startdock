@@ -1,4 +1,5 @@
-// StartDock's entry point (docs/SPEC.md). One layer-shell surface along the bottom of the first screen draws the shelf and its tiles.
+// StartDock's entry point (docs/SPEC.md). One layer-shell surface along the bottom of a screen draws the shelf and its tiles: on the screen the
+// dock is on (`displays` follow) or on each (all); DockDisplays.qml says which.
 // The rules are in the JS modules imported below; this file reads the settings and Hyprland's windows, and draws what they decide.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -9,7 +10,6 @@ import Quickshell.Hyprland
 import QtQuick.Effects
 
 import qs.Commons as Commons
-import "DockConfig.js" as DockConfig
 import "DockModel.js" as DockModel
 import "DockGeometry.js" as DockGeometry
 import "DockMagnify.js" as DockMagnify
@@ -20,6 +20,8 @@ import "DockReorder.js" as DockReorder
 import "DockMenu.js" as DockMenu
 import "DockRecents.js" as DockRecents
 import "DockReport.js" as DockReport
+import "DockAutohide.js" as DockAutohide
+import "DockScreens.js" as DockScreens
 
 Item {
   id: root
@@ -46,8 +48,6 @@ Item {
     onRecentsLoaded: dockState.refresh()
   }
 
-  onViewChanged: dockState.refresh()
-
   function visiblePins() {
     var ids = []
     for (let i = 0; i < dockState.items.length; i++) {
@@ -58,60 +58,32 @@ Item {
 
   readonly property var recents: store.recents
 
-  // ---- the tiles: pins and running apps, from DockModel
-  QtObject {
+  // ---- the tiles: pins and running apps, from DockModel (DockState.qml)
+  DockState {
     id: dockState
+    view: root.view
+    recents: root.recents
+    onRecentsNoted: function (list) { store.saveRecents(list) }
+    onTilesChanged: menu.checkTiles()
+  }
 
-    property var model: DockModel.newState()
-    property var items: []
-    property var byKey: ({})
-    property var keys: []
-    property string keyList: ""
-    property bool held: false
-    property var shown: ({})
+  // ---- which screens have a dock (DockDisplays.qml), and the strips that catch the pointer on the others (DockEdge.qml)
+  DockDisplays {
+    id: displays
+    mode: root.view.displays
+    autohide: root.view.autohide
+    menuShown: menu.shown
+  }
 
-    function isHidden(window) { return DockModel.isHidden(window, dockState.shown) }
-
-    function refresh() {
-      var shown = {}
-      var monitors = Hyprland.monitors ? Hyprland.monitors.values : []
-      for (let m = 0; m < monitors.length; m++) {
-        if (monitors[m].activeWorkspace) shown[monitors[m].activeWorkspace.id] = true
-      }
-      var byId = function (id) { return DesktopEntries.byId(id) || null }
-      var next = DockModel.refresh(dockState.model, {
-        toplevels: Hyprland.toplevels ? Hyprland.toplevels.values : [],
-        now: Date.now(),
-        pins: root.view.pins !== null ? root.view.pins : DockConfig.defaultPins(byId),
-        lookup: function (name) { return DesktopEntries.heuristicLookup(name) },
-        apps: DesktopEntries.applications.values,
-        byId: byId,
-        shown: shown,
-        recentsOn: root.view.recents,
-        recents: root.recents,
-      })
-      dockState.model = next.state
-      dockState.held = next.held
-      dockState.shown = shown
-      if (next.recentsChanged) store.saveRecents(next.recents)
-      if (!next.changed) return
-      var map = {}
-      var keys = []
-      for (let i = 0; i < next.items.length; i++) {
-        map[next.items[i].key] = next.items[i]
-        keys.push(next.items[i].key)
-      }
-      dockState.byKey = map
-      dockState.items = next.items
-      root.checkMenu()
-      // The separators a drag can bring in are always among the keys, so the delegates are not rebuilt in the middle of one.
-      for (let sep of ["sep:running", "sep:recent"]) if (!map[sep]) keys.push(sep)
-      // The tiles are rebuilt only when the set of tiles changes, so a bounce and an icon load go on through a change of windows.
-      var list = keys.join("|")
-      if (list !== dockState.keyList) {
-        dockState.keyList = list
-        dockState.keys = keys
-      }
+  Variants {
+    model: Quickshell.screens
+    DockEdge {
+      required property var modelData
+      screen: modelData
+      active: displays.edgeActive(modelData.name)
+      thickness: DockAutohide.HOT_EDGE
+      onTouched: displays.edgeEntered(modelData.name)
+      onLeft: displays.edgeLeft(modelData.name)
     }
   }
 
@@ -119,47 +91,10 @@ Item {
     target: Hyprland
     function onRawEvent(event) {
       if (event.name === "configreloaded") Quickshell.execDetached(DockStyle.glassRule())
-      dockState.refresh()
     }
   }
 
-  Connections {
-    target: DesktopEntries
-    function onApplicationsChanged() { dockState.refresh() }
-  }
-
-  // A window's class arrives a moment after the window does, and Quickshell does not always fetch it: ask again while a window is held
-  // back for its class (StartBar's DockModel.refreshItems does the same).
-  Instantiator {
-    model: Hyprland.toplevels
-    delegate: Item {
-      id: watcher
-      required property var modelData
-      Connections {
-        target: watcher.modelData
-        function onLastIpcObjectChanged() { dockState.refresh() }
-      }
-    }
-    onObjectAdded: dockState.refresh()
-    // The event of a closed window can arrive before Quickshell has taken the window out of its list: refresh when it has.
-    onObjectRemoved: dockState.refresh()
-  }
-
-  Timer {
-    interval: 1000
-    repeat: true
-    running: dockState.held
-    onTriggered: {
-      Hyprland.refreshToplevels()
-      dockState.refresh()
-    }
-  }
-
-  Component.onCompleted: {
-    Quickshell.execDetached(DockStyle.glassRule())
-    Hyprland.refreshToplevels()
-    dockState.refresh()
-  }
+  Component.onCompleted: Quickshell.execDetached(DockStyle.glassRule())
 
   IconResolver { id: icons }
 
@@ -232,81 +167,47 @@ Item {
     store.savePins(after, before)
   }
 
+  // The dock of the screen it is on (the first, in `all` mode): where `layout` and the menu look.
+  function primary() {
+    return displays.panels[displays.where] ?? displays.panels[Object.keys(displays.panels)[0]] ?? null
+  }
+
   // `omarchy-shell io.github.bmaltais.startdock layout` (the devkit's `dev layout`): where the shelf and tiles are.
   IpcHandler {
     target: "io.github.bmaltais.startdock"
+    // The dock on the screen it is on (the first one in `all` mode), and the screens' state.
     function layout(): string {
-      return JSON.stringify(DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
+      const panel = root.primary()
+      if (!panel) return JSON.stringify({ displays: DockScreens.describe(displays.plan), tiles: [] })
+      const report = DockReport.layout({ items: dockState.items, lay: panel.lay, size: root.size, tileTop: panel.tileTop, bounces: root.bounces,
         screen: { width: panel.width, height: panel.height }, look: root.look, engage: panel.engage,
-        shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() }))
+        shelf: { x: panel.shelfX, y: panel.shelfY, width: panel.shelfWidth, height: panel.shelfHeight }, recents: root.recents, pins: root.visiblePins() })
+      report.displays = DockScreens.describe(displays.plan)
+      report.autohide = { enabled: root.view.autohide, hidden: panel.hidden, tuck: panel.tuck }
+      report.screen.name = panel.screen ? panel.screen.name : ""
+      return JSON.stringify(report)
     }
   }
 
-  // ---- the right-click menu: a surface of its own (DockMenuView.qml)
-  property var menuItem: null
-  property string menuSet: ""
-
-  // The menu closes when its tile's windows are not the ones it was opened for (or the tile has gone).
-  function checkMenu() {
-    if (!menuView.shown || !root.menuItem) return
-    var now = dockState.byKey[root.menuItem.key]
-    if (!now || DockMenu.windowSet(now) !== root.menuSet) menuView.close()
-  }
-
-  function openMenu(index) {
-    var item = dockState.items[index]
-    if (!item || item.kind !== "app") return
-    root.menuItem = item
-    root.menuSet = DockMenu.windowSet(item)
-    var top = panel.tileTop + root.size - root.size * (panel.lay.scales[index] ?? 1)
-    menuView.open(DockMenu.rows(item, dockState.isHidden), panel.lay.centers[index], panel.height - top)
-  }
-
-  // The surface holds the menu's content (DockMenuView.qml): the screen's size, above the windows, the keyboard while open.
-  PanelWindow {
-    id: menuWindow
-    screen: panel.screen
-    visible: menuView.shown
-    color: "transparent"
-    WlrLayershell.namespace: DockStyle.MENU.namespace
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: menuView.shown ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    exclusionMode: ExclusionMode.Ignore
-    anchors {
-      left: true
-      right: true
-      bottom: true
-    }
-    implicitHeight: menuWindow.screen ? menuWindow.screen.height : 1080
-
-    DockMenuView {
-      id: menuView
-      anchors.fill: parent
-      tokens: root.tk
-      accent: Commons.Color.accent
-      onChosen: function (action) { root.runAction(action, root.menuItem) }
-    }
-  }
-
-  // ---- dragging a tile (DockDrag.qml, DockReorder.js)
-  DockDrag {
-    id: dragger
-    surface: panel
-    tileGhost: dragGhost
-    items: dockState.items
-    size: root.size
-    onPinsChanged: function (ids, before) { store.savePins(ids, before) }
-    onRunningReordered: function (keys) {
-      dockState.model = DockModel.withRunOrder(dockState.model, keys)
-      dockState.refresh()
-    }
+  // ---- the right-click menu: a surface of its own, on the screen of the dock it was opened from (DockMenuHost.qml)
+  DockMenuHost {
+    id: menu
+    tiles: dockState
+    tokens: root.tk
+    accent: Commons.Color.accent
+    onChosen: function (action, tile) { root.runAction(action, tile) }
   }
 
   // ---- the surface
+  // One dock per screen in `displays.instanceScreens`. The panel's body keeps its old indentation, so the diff of its drawing stays small.
+  Variants {
+  model: displays.instanceScreens
+
   PanelWindow {
     id: panel
 
-    screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+    required property var modelData
+    screen: panel.modelData
     visible: dockState.items.length > 0
     color: "transparent"
 
@@ -323,6 +224,20 @@ Item {
       right: true
     }
 
+    // Dragging a tile (DockDrag.qml, DockReorder.js)
+    DockDrag {
+      id: dragger
+      surface: panel
+      tileGhost: dragGhost
+      items: dockState.items
+      size: root.size
+      onPinsChanged: function (ids, before) { store.savePins(ids, before) }
+      onRunningReordered: function (keys) {
+        dockState.model = DockModel.withRunOrder(dockState.model, keys)
+        dockState.refresh()
+      }
+    }
+
     // As tall as the screen so a dragged tile can follow the pointer anywhere; only `hit` (the mask) takes input. At the least tall
     // enough for the shelf, the biggest tile, the bounce and the label.
     implicitHeight: Math.max(DockGeometry.windowHeight(root.size, root.view.magnify), panel.screen ? panel.screen.height : 0)
@@ -334,6 +249,36 @@ Item {
     readonly property var slots: DockGeometry.restSlots(dockState.items, root.size, panel.width)
     // Where each tile is in `slots` (by key), for the delegates, which are in a fixed order of their own.
     readonly property var indexOf: DockGeometry.indexByKey(dockState.items)
+
+    // Auto-hide (DockHide.qml, docs/SPEC.md "Auto-hide"): the dock slides off the screen's edge while it is hidden, or while it leaves for another
+    // screen (follow), by moving the whole content down; a hidden dock takes no input here, its screen's edge strip (DockEdge.qml) does. With
+    // auto-hide on the strip stays all the time, so a pointer resting on the screen's edge never loses the dock.
+    readonly property string screenName: panel.screen ? panel.screen.name : ""
+    readonly property var monitor: Hyprland.monitorFor(panel.screen)
+    readonly property bool covered: DockAutohide.covered(dockState.windows, panel.monitor && panel.monitor.activeWorkspace ? panel.monitor.activeWorkspace.id : -1)
+    readonly property bool menuHere: menu.shown && menu.screen === panel.screen
+    readonly property bool tucked: displays.slidOut(panel.screenName) || (root.view.autohide && !hide.shown)
+    readonly property real tuckBy: DockGeometry.windowHeight(root.size, root.view.magnify)
+    property real tuck: panel.tucked ? panel.tuckBy : 0
+    Behavior on tuck { NumberAnimation { duration: DockAutohide.SLIDE_MS; easing.type: Easing.InOutCubic } }
+    // Whether auto-hide has hidden it: a follow switch from a hidden dock goes at once.
+    readonly property bool hidden: root.view.autohide && !hide.shown
+    onHiddenChanged: displays.setHidden(panel.screenName, panel.hidden)
+    Binding { target: panel.contentItem; property: "y"; value: panel.tuck }
+
+    DockHide {
+      id: hide
+      autohide: root.view.autohide
+      near: area.containsMouse || displays.edgeNear[panel.screenName] === true
+      keep: panel.dragActive || panel.menuHere
+      covered: panel.covered
+    }
+
+    Component.onCompleted: {
+      displays.register(panel.screenName, panel)
+      displays.setHidden(panel.screenName, panel.hidden)
+    }
+    Component.onDestruction: displays.unregister(panel.screenName)
 
     // The pointer along the row, in the surface's pixels; kept after it leaves, while the magnification eases out.
     property real along: 0
@@ -385,6 +330,7 @@ Item {
       y: panel.height - hit.height
 
       MouseArea {
+        id: area
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -418,7 +364,7 @@ Item {
           track(mouse)
           var at = tileAtPointer(mouse)
           if (mouse.button === Qt.RightButton) {
-            if (at >= 0 && DockReorder.menuAllowed(panel.pressIndex, panel.dragActive)) root.openMenu(at)
+            if (at >= 0 && DockReorder.menuAllowed(panel.pressIndex, panel.dragActive)) menu.openFor(panel, at, root.size)
             return
           }
           panel.pressIndex = at
@@ -442,7 +388,8 @@ Item {
       }
     }
 
-    mask: Region { item: hit }
+    // While it slides or is hidden the dock takes no input.
+    mask: Region { item: panel.tuck === 0 ? hit : null }
 
     onVisibleChanged: if (!panel.visible) dragger.end()
 
@@ -508,5 +455,6 @@ Item {
       chipEdge: root.paint(root.tk.chipEdge)
       textColor: root.paint(root.tk.chipText)
     }
+  }
   }
 }

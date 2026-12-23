@@ -12,8 +12,13 @@ A dock that looks and feels like the macOS Dock, as a plugin for the [Omarchy](h
 ![Dragging a tile: the others slide aside](docs/screenshots/drag-reorder.png)
 ![A pinned tile held off the shelf: Remove](docs/screenshots/drag-remove.png)
 ![Recent apps behind their own separator](docs/screenshots/dock-recents.png)
+![Auto-hide: hidden](docs/screenshots/autohide-hidden.png)
+![Auto-hide: the pointer on the screen's edge](docs/screenshots/autohide-shown.png)
+![Two screens, follow: the dock on the main display](docs/screenshots/displays-follow-main.png)
+![Two screens, follow: it has slid over to the screen the pointer reached](docs/screenshots/displays-follow-moved.png)
+![Two screens, all: a dock on each](docs/screenshots/displays-all.png)
 
-*Slices 1 and 2a (version 0.2.0). Taken in the devkit's test session (`scripts/screenshots.sh`) over a terminal full of text, to show the blur under the shelf.*
+*Slices 1, 2a and 2b-i (version 0.2.0). Taken in the devkit's test session (`scripts/screenshots.sh`) over a terminal full of text, to show the blur under the shelf.*
 
 The goal is the real Dock, not a lookalike: [docs/FIDELITY.md](docs/FIDELITY.md) compares each behaviour and measurement with it, and says what is missing. [docs/SPEC.md](docs/SPEC.md) says what the code does.
 
@@ -30,7 +35,10 @@ The goal is the real Dock, not a lookalike: [docs/FIDELITY.md](docs/FIDELITY.md)
 - **Separators** between pinned, running and recent apps, only where both sides have something.
 - **Recent apps**: up to three, not running and not pinned, after the running ones.
 
-Not yet (slice 2b): left and right positions, auto-hide, several monitors. Slice 3: the app grid, the Trash, the omalook `dock` extra. What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
+- **Several screens** (`displays`): `follow` (the default, as macOS) is one dock on the main display, which slides over to the screen whose bottom edge the pointer rests on; `all` is a dock on every screen. Screens can be plugged in and out while it runs.
+- **Auto-hide** (`autohide`, off by default): the dock slides away when the pointer has left it and comes back when the pointer touches the bottom edge of the screen; a menu or a drag keeps it, a fullscreen window hides it. The delays and the slide are estimates (see [docs/FIDELITY.md](docs/FIDELITY.md)).
+
+Not yet: left and right positions (next), then the app grid, the Trash and the omalook `dock` extra (slice 3). Slice 3: the app grid, the Trash, the omalook `dock` extra. What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
 
 ## Install
 
@@ -53,11 +61,11 @@ For development: `git clone --recurse-submodules`, then link the checkout into `
 In this plugin's entry of `~/.config/omarchy/shell.json` (read live):
 
 ```json
-{ "id": "io.github.bmaltais.startdock", "size": 36, "magnify": 54, "bounce": true, "indicators": true, "recents": true, "colorScheme": "theme",
+{ "id": "io.github.bmaltais.startdock", "size": 36, "magnify": 54, "bounce": true, "indicators": true, "recents": true, "colorScheme": "theme", "displays": "follow", "autohide": false,
   "pins": ["com.mitchellh.ghostty", "chromium", "org.gnome.Nautilus"] }
 ```
 
-`magnify` is the biggest tile in px (0 is off). `colorScheme` is `theme`, `dark` or `light`. Without `pins` it pins the first installed terminal, browser and file manager. Dragging and `Keep in Dock` write `pins` (the shell saves it, only this plugin's entry changes); the recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`. Every value is checked; a bad one falls back to its default.
+`magnify` is the biggest tile in px (0 is off). `colorScheme` is `theme`, `dark` or `light`. `displays` is `follow` or `all`. Without `pins` it pins the first installed terminal, browser and file manager. Dragging and `Keep in Dock` write `pins` (the shell saves it, only this plugin's entry changes); the recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`. Every value is checked; a bad one falls back to its default.
 
 ## Blur and space
 
@@ -68,6 +76,7 @@ The shelf is see-through and Hyprland blurs behind it: at start, and after each 
 ```sh
 npm run check      # shell scripts, project rules, qmllint (new warnings only), manifest, file size, the Node tests
 scripts/dev up     # the devkit's test session: a nested desktop out of reach of your mouse, with a home of its own
+scripts/multiscreen.sh check   # several screens: a headless sway with two outputs, the screen logic end to end
 npm run smoke      # the session, a screenshot in each look, and a check that the plugin logged nothing
 ```
 

@@ -6,7 +6,8 @@
 | run only the Node tests | `npm test` | no |
 | see the plugin run, hover it, click it | `scripts/dev` | no: a nested desktop out of reach of your mouse and keyboard, with a home of its own (starting and ending it moves the real cursor once, the devkit's `dev --help` says why) |
 | check it loads quietly in each look | `npm run smoke` | no |
-| retake the README's screenshots | `scripts/screenshots.sh` | no |
+| retake the README's screenshots | `scripts/screenshots.sh`, and `scripts/screenshots-screens.sh` for auto-hide and two screens | no |
+| try several screens, hot-plug, auto-hide | `scripts/multiscreen.sh check` (or `up`, then `scripts/multiscreen.sh at X Y`, `plug`, `unplug NAME`, `gshot FILE`, `layout`) | no: a headless sway of its own |
 | try it on your own shell | link the checkout into `~/.config/omarchy/plugins/`, `scripts/reload` | yes: restarts your shell |
 
 The test session is the devkit's (`scripts/devkit`, a submodule; its guides are in `scripts/devkit/docs/`). `devkit.conf` says what this plugin needs of it: the id, the layer (`omarchy-startdock`), the pinned look (Omarchy's "ethereal" theme and wallpaper), and `dev layout`, which prints the shelf and the tiles as JSON pixels of the session's screen (the plugin's `layout` IPC).
@@ -32,3 +33,12 @@ Things learned while building it:
 - **Launching in the session** goes through `omarchy-launch-app`, a `systemd-run --user --scope` that runs the command as a child of the shell, so the app opens in the nested desktop; it also creates a scope unit in your real systemd user manager (harmless, short lived). Launch only apps that are safe to start twice (`foot`).
 - **Slice 2 in the session**: `scripts/dev rclick PX PY` opens a tile's menu, `scripts/dev key Down|Return|Escape` drives it, `scripts/dev drag PX PY QX QY [MS]` drags (with `DEV_HOLD_MS=2000` it holds before the drop; take the screenshot from a second process while it holds, as `scripts/screenshots.sh` does). `scripts/dev ipc io.github.bmaltais.startdock layout` also lists the separators, the recents and the pins. After a drag or `Keep in Dock`, `jq .plugins` on the session's `shell.json` shows what was saved; recents are in the session's `~/.local/state/omarchy/startdock/recents.json`.
 - **A window the dock still shows after it closed**: Hyprland's `closewindow` event can arrive before Quickshell has removed the window from its list, so the dock also refreshes when the list drops a window (`Instantiator.onObjectRemoved`).
+
+## Several screens
+
+The test session's Hyprland has one screen. Two ways to get more:
+
+- **In the session**: `hyprctl output create headless` in the session's own environment (as `scripts/screenshots-screens.sh` does: load `scripts/dev env` in a subshell, check that `HYPRLAND_INSTANCE_SIGNATURE` differs from your own first) makes a second screen, and `hyprctl dispatch 'hl.dsp.cursor.move({ x = X, y = Y })'` there moves the session's pointer across both. Set both screens' positions with `hyprctl eval "hl.monitor({ output = ..., position = ... })"`, or Hyprland lays the first out again to the right of the new one. The `layout` IPC then says `displays` (mode, main, current, instances, edges) and `autohide`.
+- **Without Hyprland**: `scripts/multiscreen.sh` is the devkit's headless sway (one process tree of its own, no window, monitor or seat of yours) running `Service.qml` as a standalone Quickshell app (`scripts/multiscreen/`: a bare `shell.qml`, a two-colour stand-in for `qs.Commons`, and symlinks to the checkout's files). There is no Hyprland, so no windows and no fullscreen; the dock shows what it is pinned to. `up` starts it with two screens, `check` runs the end-to-end assertions (follow, all, hot-plug, auto-hide), `plug` / `unplug NAME` add and remove screens, `at X Y` / `press` / `rpress` drive a pointer over the whole layout, `gshot FILE [OUTPUT]` takes a screenshot, `layout` prints the dock's report, `reload` after an edit, `down` when done. Every other `scripts/dev` command works too.
+- **The pointer**: the devkit's `vptr` ends as soon as it has moved, and sway then drops the virtual device and the seat's pointer, so a client never sees the pointer *leave* what it entered. `scripts/multiscreen/vptrd.c` keeps one device for the whole session (a FIFO takes its commands). This belongs in the devkit; it is kept here until the kit has it.
+- **Hover on a thin strip**: a 1 px strip is entered and left like any surface, but the events arrive while the strip is being mapped: the signals of `DockEdge.qml` are deferred for that (SPEC.md).

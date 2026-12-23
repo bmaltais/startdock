@@ -1,6 +1,6 @@
 # StartDock: behaviour
 
-The agreed behaviour (slices 1 and 2a). `docs/FIDELITY.md` compares it to the real macOS Dock; this file says what the code does. Pure rules are in the JS modules named below and have Node tests in `test/`.
+The agreed behaviour (slices 1, 2a and 2b). `docs/FIDELITY.md` compares it to the real macOS Dock; this file says what the code does. Pure rules are in the JS modules named below and have Node tests in `test/`.
 
 ## Settings
 
@@ -13,6 +13,8 @@ The plugin's entry in the `plugins[]` array of `~/.config/omarchy/shell.json` (`
 | `bounce` | true | The launch bounce |
 | `indicators` | true | The running dot |
 | `recents` | true | Up to three recently used apps that are not running, after the running apps behind a separator |
+| `displays` | `"follow"` | `"follow"`: one dock on one screen at a time, moving to the screen whose bottom edge the pointer rests on; `"all"`: a dock on every screen (below) |
+| `autohide` | false | Hide the dock until the pointer touches the bottom edge of the screen (below) |
 | `colorScheme` | `"theme"` | `"theme"` follows Omarchy (the luminance of the theme's background), `"dark"` and `"light"` force a look |
 | `pins` | the first installed terminal, browser and file manager | Desktop ids, in order (`"foo"` or `"foo.desktop"`); an empty list pins nothing; an id that is not installed shows no tile. Ids are plain names (`[A-Za-z0-9._+-]`): anything else is dropped |
 
@@ -87,7 +89,7 @@ Naming the rule makes a rerun replace it. `ignore_alpha` 0.06 sits under the fil
 
 ## Space
 
-The surface has `exclusiveZone` 0 and `ExclusionMode.Normal`, like Omarchy's own dock and StartBar with `reserveSpace` off: the dock floats over windows and moves none. Why: the macOS look in omatosh runs floating windows, which a macOS window is: placed freely, over the Dock's area when the user puts it there. A reserved zone would move tiled windows up permanently, which macOS does not do to a window the user has not zoomed. The cost: a tiled or maximised window can sit under the dock. The answer for that is auto-hide or a reserve, both slice 2b (the real Dock's rule is that a zoomed window stops above it, which only a reserved zone gives).
+The surface has `exclusiveZone` 0 and `ExclusionMode.Normal`, like Omarchy's own dock and StartBar with `reserveSpace` off: the dock floats over windows and moves none. Why: the macOS look in omatosh runs floating windows, which a macOS window is: placed freely, over the Dock's area when the user puts it there. A reserved zone would move tiled windows up permanently, which macOS does not do to a window the user has not zoomed. The cost: a tiled or maximised window can sit under the dock. The answer for that is auto-hide (slice 2b, below); a reserve is not built (the real Dock's rule is that a zoomed window stops above it, which only a reserved zone gives).
 
 ## Running with other docks
 
@@ -97,6 +99,30 @@ StartDock does not turn anything else off in slice 1. Omarchy's built-in dock (`
 
 The omalook `dock` extra (slice 3) does this per look.
 
-## One screen
+## Surface
 
-The dock is drawn on the first screen only (several monitors: slice 2b). Its surface is as tall as the screen, so a dragged tile can follow the pointer anywhere; only the shelf (and, during a drag, everything) takes input, through the surface's mask, so windows are not covered.
+Each dock's surface is as tall as its screen, so a dragged tile can follow the pointer anywhere; only the shelf (and, during a drag, everything) takes input, through the surface's mask, so windows are not covered.
+
+## Displays (`DockScreens.js`, `DockDisplays.qml`, `DockEdge.qml`)
+
+`DockScreens.js` is a pure state machine with the time passed in (`now`); `DockDisplays.qml` holds its state, a timer and the reports of the edges and docks. `Service.qml` draws one dock (a `PanelWindow` in a `Variants`) for each screen in `displays.instanceScreens`; every dock reads the same tiles (`DockState.qml`: pins, running apps, recents, order, bounce), and keeps its own magnification, hover, drag and menu.
+
+- **Main display**: the screen at (0,0) of Quickshell's layout, else the leftmost, then the topmost. A screen that goes away makes the dock fall back to it.
+- **`follow`**: the dock is on the main display. Every other screen has an edge strip (`DockEdge.qml`: 1 px along the bottom, transparent, no keyboard, layer Top). The pointer on a strip for `DWELL_MS` (250, an estimate) starts the switch: the dock on the current screen slides out (`SLIDE_MS` 400), then the dock on the target screen is built out of sight and released 40 ms later, sliding in. A dock whose auto-hide has hidden it goes at once. A menu open or a drag in progress cancels the dwell (the pointer must come back to the edge). A pointer that reaches a strip during a switch is noticed when the switch ends. The mode `all` has no strips (except auto-hide's).
+- **`all`**: every screen has a dock; switching the setting at run time adds or removes them.
+- **Hot-plug** (`DockScreens.reconcile`, on `Quickshell.screens` changing): the dock of a screen that is gone is gone; if it was the current one the dock is on the main display, with no switch or dwell half-way. A strip is dropped with its screen. The menu closes when its screen is gone.
+- The strips' signals are sent a moment after the event (`Qt.callLater`): a strip mapped under the pointer is entered at once, and the answer would otherwise change the property that mapped it (a binding loop).
+
+## Auto-hide (`DockAutohide.js`, `DockHide.qml`)
+
+`DockAutohide.update(state, { enabled, near, keep, covered }, now)` per dock. `near` is the pointer on the dock's input area or on its screen's edge strip; `keep` is a menu open on that dock or a drag; `covered` is a fullscreen window (Hyprland's `fullscreen` 2 or 3, read from the toplevels' IPC data; maximised does not count) on the screen's workspace. Shown to hidden takes `HIDE_DELAY_MS` (150) of the pointer being away, hidden to shown `SHOW_DELAY_MS` (200) of it on the edge; `covered` hides at once and drops what was waiting. All the numbers are estimates.
+
+The slide is the surface's: the whole content moves down by the window's height (`DockGeometry.windowHeight`, so it follows the tile size, the magnification and the label room) over `SLIDE_MS` (400, ease in and out) by setting the content item's `y`; the surface stays the same size (no layout jump). While it is not at rest the mask is empty (no input). With auto-hide on, every dock's screen keeps its 1 px edge strip all the time: a pointer resting on the screen's edge never loses the dock, even in the moment between the strip and the dock's own input area. Nothing resizes a window (the dock reserves no space).
+
+## Menu surface
+
+The menu is one surface (`DockMenuHost.qml`, a `PanelWindow`) that moves to the screen of the dock that opened it (the screen's size, Overlay layer, the keyboard exclusive while open: on that screen's surface only). It closes when that screen goes away.
+
+## Testing the screens
+
+The test session's Hyprland can make a second headless screen (`hyprctl output create headless`), which `scripts/screenshots-screens.sh` does. For the pure logic on any number of screens there is `scripts/multiscreen.sh` (`docs/testing.md`): StartDock's own `Service.qml` in a headless sway with as many outputs as asked, and `scripts/multiscreen.sh check` asserts the above end to end. Not covered there: Hyprland's own fullscreen state (covered in the Hyprland session by hand, see `docs/FIDELITY.md`).

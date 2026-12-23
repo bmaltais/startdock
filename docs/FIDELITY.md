@@ -4,6 +4,8 @@ The goal (owner, 2026-12-22): as close as possible to the real macOS Dock (Sequo
 
 Sources, as of 2026-12-22:
 - **[A]** Apple, "Dock overview" in the Mac User Guide, https://support.apple.com/guide/mac-help/dock-mh35859/mac (read): the separator line, up to three recent apps, click behaviour, the Trash. The guide's pages on the Dock *settings* (size, magnification, minimise effect, indicators) were not reachable as text, so those rows rest on **[M]**.
+- **[A2]** Apple, "Change Desktop & Dock settings on Mac" (Mac User Guide, the page's selector read as macOS 27), https://support.apple.com/guide/mac-help/change-desktop-dock-settings-mchlp1119/mac (read 2026-12-22): "Automatically hide and show the Dock: Hide the Dock when you're not using it. To show the hidden Dock, move the pointer to the edge of the screen where the Dock is located."; "Locate the Dock along the left, bottom, or right edge of the screen."; under Mission Control, "Displays have separate Spaces": "Set up separate spaces for each display (if you use Spaces and have multiple displays)." and, as the page read through a text extraction (one ellipsis in it), "When this option is turned on, the Dock is available on all displays; ... the Dock appears only on the main display." (so: off, the Dock stays on the main display only). The Mac User Guide's pages for Mission Control, Spaces and "use the Dock on multiple displays" were fetched too and say nothing about the Dock.
+- **[C]** Apple Community threads, user reports (not Apple documentation), https://discussions.apple.com/thread/252662714, https://discussions.apple.com/thread/251134915, https://discussions.apple.com/thread/7630310, https://forums.macrumors.com/threads/external-displays-and-dock.2386278: with *Displays have separate Spaces* on, the Dock is on one display at a time and moves to another display when the pointer is pushed against that display's bottom edge; it does not appear on the seam between two displays; with the Dock on the left or right it stays on the leftmost or rightmost display; with the option off the Dock stays on the main display.
 - **[M]** the author's memory of the macOS Dock (rows not measured; marked *unmeasured*).
 - **[T]** the tmkos dock's values (workbench `startdock/README.md`), the starting point of slice 1; superseded where a row says *measured*.
 - **[R]** measured from the private reference images (`workbench/startdock/reference-measurements.md`, as of 2026-12-22): 512 Pixels' full-resolution macOS 26 and 27 captures, MacStories, 9to5Mac, Wikimedia. The images are never committed.
@@ -37,6 +39,20 @@ Status: **matches**, **close** (same idea, a value or detail differs), **missing
 | Up to three recent apps after the separator | `recents` (default on): up to 3 recently used, not pinned and not running, after the running apps behind their own separator; the line between sections is drawn only where both sides have a tile | matches the guide; what counts as recently used is the author's reading (first seen running, or launched from the dock) | [A], [M] |
 | Trash at the end, folders and files on the right of the separator | not built | missing (slice 3) | [A] |
 | Launchpad / app grid icon | not built | missing (slice 3) | [M] |
+
+## Displays and auto-hide (slice 2b)
+
+| Real Dock | StartDock | Status | Source |
+|---|---|---|---|
+| One Dock, on the main display; it moves to another display when the pointer is pushed against that display's bottom edge (with *Displays have separate Spaces* on, the default) | `displays` `follow` (the default): one dock, on the main display first; a thin invisible strip (1 px, input only, `DockEdge.qml`) along the bottom of every other screen; the pointer resting on one for 250 ms slides the dock off the screen it is on (400 ms) and in on that one. Why strips and not Hyprland's pointer events: a layer surface needs no event subscription, cannot block a click anywhere but on its one pixel row, and is the same piece auto-hide needs. A dock that is held (a menu open, a drag) does not move | matches the behaviour; the 250 ms dwell and the 400 ms slide are estimates (Apple gives no figure) | [A2], [C], estimate |
+| "The Dock is available on all displays" (Apple's wording; users see one at a time) | `displays` `all`: a full dock on every screen, one model (pins, running apps, recents, order) shared, magnification, drag and menu acting on the screen the pointer is on | extension: Apple's text can be read as this, the Dock does not do it | [A2], [C] |
+| The main display is the one with the menu bar | the screen at the origin (0,0) of the layout: macOS's main display also has its origin there; with none there, the leftmost, then the topmost. Hyprland has no primary output, and the focused monitor at start would put the dock somewhere else after each shell restart | close | decision, 2026-12-22 |
+| The Dock does not stand on the seam between two displays | one dock per screen, never across | matches | [C] |
+| A display plugged in or out | the dock falls back to the main display, nothing half-way (no slide in progress, no stuck surface); a screen plugged in gets a strip (follow) or a dock (all); a menu open on a screen that goes closes | close, checked on two screens in the test session | |
+| Left or right Dock stays on the leftmost or rightmost display | not built (positions: next slice) | missing | [C] |
+| Auto-hide: the Dock hides when not in use; the pointer at the screen's edge shows it | `autohide` (default off, as macOS): the dock slides down off the screen after the pointer has left it for 150 ms and comes back 200 ms after the pointer touches the bottom edge, anywhere along it; 400 ms, ease in and out. Hidden, only a 1 px strip takes input; no layout jump, no window moves (the dock reserves no space) | matches the behaviour; every delay and the curve are estimates (Apple gives none; community notes on `autohide-delay` and `autohide-time-modifier` disagree on the defaults, so none was used) | [A2], estimate |
+| The Dock stays while a menu is open or an icon is being dragged | a menu or a drag on a dock keeps it shown | matches | [M] |
+| A fullscreen app hides the Dock; touching the edge shows it over the app | a fullscreen window (Hyprland fullscreen 2 or 3, not maximised) on the screen's workspace hides it and nothing brings it back until the workspace changes: the dock is a Top layer, which Hyprland draws under a fullscreen window | close: the edge does not reveal the Dock over a fullscreen window (a surface above fullscreen windows would, and would also stand over every fullscreen video) | [M] |
 
 ## Indicators and labels
 
@@ -80,8 +96,7 @@ Status: **matches**, **close** (same idea, a value or detail differs), **missing
 | Section rules: a pinned tile stays among the pinned, a running one dropped among them is kept | as the real Dock; a recent tile dropped among the pinned is kept too | matches | [M] |
 | Drag a tile off the Dock: "Remove" and a puff of smoke | a pinned tile more than 1.5 tiles from the shelf shows a `Remove` chip; let go, it swells to 1.3 x and fades over 250 ms | close: the cloud is not drawn; the chip's look is the author's (the real one was not found in any image) | [M] |
 | Drag only after a small move | 6 px | matches in kind, number unmeasured | [M] |
-| Dock position left or right, auto-hide, size from the separator | bottom only; `size` and `magnify` in `shell.json` | missing (slice 2b) | [A] |
-| Multiple monitors | the first screen only | missing (slice 2b) | |
+| Dock position left or right, size from the separator | bottom only; `size` and `magnify` in `shell.json` | missing (left and right: next slice) | [A2] |
 | Command-click, Option-click | not built | missing | [A] |
 
 ## Measured against the reference (2026-12-22, applied)
