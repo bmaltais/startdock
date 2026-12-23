@@ -70,10 +70,10 @@ Done in this branch: README, gallery, changelog, licence check, `preview.png`, p
 
 1. Review and merge the release-prep branch (`feat/release-prep`).
 2. Tag `v0.3.0` on the merge commit if you want a release (`gh release create v0.3.0 --latest`). Nothing installs from tags: `omarchy plugin add` clones the default branch.
-3. **Decide about the author email in the git history**: every commit is `Bernard Maltais <bernard@ducourier.com>`; it becomes public with the history. If you prefer not to show it, set a GitHub no-reply address and rewrite the history before going public (after that the commits cannot be taken back).
-4. Make the repository public: `gh repo edit bmaltais/startdock --visibility public --accept-visibility-change-consequences`.
-5. Add a description and topics: `gh repo edit bmaltais/startdock --description "A macOS 26-style Dock for the Omarchy shell" --add-topic omarchy --add-topic omarchy-plugin --add-topic hyprland --add-topic quickshell --add-topic dock --add-topic macos`.
-6. Turn on "Automatically delete head branches": `gh api -X PATCH repos/bmaltais/startdock -F delete_branch_on_merge=true`.
+3. ~~Decide about the author email in the git history~~ Done 2026-12-23: the owner accepted it public (every commit is by the same identity as the public StartBar and omaview repos).
+4. ~~Make the repository public~~ Done 2026-12-23.
+5. ~~Add a description and topics~~ Done 2026-12-23 (omarchy, omarchy-plugin, hyprland, quickshell, dock, macos).
+6. ~~Turn on "Automatically delete head branches"~~ Done 2026-12-23.
 7. Check that the first public CI run (`.github/workflows/check.yml`, the devkit's reusable workflow `v0.4.1`) is green; the devkit submodule (`bmaltais/omarchy-plugin-devkit`) is already public and the pinned commit exists there.
 8. From a clean machine or folder, `omarchy plugin add https://github.com/bmaltais/startdock --enable` once, and open `docs/GALLERY.md` and the README on GitHub to check that every picture shows.
 9. File the marketplace issue above.
