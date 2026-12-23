@@ -159,7 +159,7 @@ test("edited: a printable character is added, Backspace removes one, anything el
   assert.equal(A.edited("fo", "", "ab"), null);
 });
 
-test("layout: the pill and panel keep to the screen, on any screen, and the panel is about 14 icons wide", () => {
+test("layout: the pill and panel keep to the screen, on any screen, and the panel is about 13.2 icons wide", () => {
   for (const [w, h] of [[1280, 800], [1920, 1080], [3840, 2160], [640, 480]]) {
     for (const [scale, search] of [[undefined, undefined], [50, 150], [100, 100], [150, 50], [150, 150]]) {
       const L = A.layout(w, h, GRID, scale, search);
@@ -172,8 +172,8 @@ test("layout: the pill and panel keep to the screen, on any screen, and the pane
   const L = A.layout(1920, 1080, GRID);
   assert.equal(L.icon, 45);
   assert.ok(Math.abs(L.panelWidth / L.icon - GRID.panelRatio) < 0.05);
-  assert.ok(Math.abs(L.panelWidth / 1920 - 0.33) < 0.01);
-  assert.ok(Math.abs(L.panelHeight / 1080 - 0.40) < 0.02);
+  assert.ok(Math.abs(L.panelWidth / 1920 - 0.31) < 0.01);
+  assert.ok(Math.abs(L.panelHeight / 1080 - 0.33) < 0.02);
   assert.equal(A.layout(1280, 800, GRID).icon, 30);
 });
 
@@ -189,37 +189,54 @@ test("layout: appsScale multiplies the icon (and so the panel) before the clamp;
   assert.ok(A.layout(1920, 1080, GRID, 80).panelWidth < base.panelWidth);
 });
 
-// The search area (pill, header, magnifier, chips) is its own side: appsSearchScale. The search side at the default is what the owner settled on in #6.
+// The search area (pill, header, magnifier, chips) is measured on the panel's width (appsSearchScale multiplies it): the pill is the same share of the
+// panel whatever appsScale is, and macOS 27's proportions at the defaults (docs/FIDELITY.md: 353 px panel, 219 x 34 px pill, 11 px chips, 14 px corner).
 const SEARCH_KEYS = ["pillWidth", "pillHeight", "pillGap", "fieldFont", "glyph", "chipTop", "chipHeight", "chipFont", "chipPad", "chipGap"];
 const pick = (L, keys) => keys.map((k) => L[k]);
 const others = (L) => Object.keys(L).filter((k) => SEARCH_KEYS.indexOf(k) < 0);
 
-test("layout: at the defaults the search area is 41 px worth and the pill is 357 px wide, 56 px tall (what #6 gave); the icon is 45 px", () => {
+test("layout: at the defaults the proportions are macOS 27's, as shares of the panel's width (pill 62% x 9.6%, chips 3.1%, corner 3.7%, height 0.6)", () => {
   const L = A.layout(1920, 1080, GRID);
+  const W = L.panelWidth;
   assert.equal(L.icon, 45);
-  assert.equal(L.pillWidth, 357);
-  assert.equal(L.pillHeight, 56);
-  assert.equal(L.fieldFont, 16);
-  assert.equal(L.chipHeight, 21);
-  assert.equal(L.panelWidth, 630);
-  assert.equal(L.panelHeight, 432);
+  assert.equal(W, 594);
+  assert.ok(Math.abs(L.pillWidth / W - 0.62) < 0.01);
+  assert.ok(Math.abs(L.pillHeight / W - 0.096) < 0.005);
+  assert.ok(Math.abs(L.pillGap / W - 0.017) < 0.004);
+  assert.ok(Math.abs(L.chipHeight / W - 0.031) < 0.003);
+  assert.ok(Math.abs(L.radius / W - 0.037) < 0.003);
+  assert.ok(Math.abs(L.panelHeight / W - 0.606) < 0.01);
+  assert.ok(Math.abs(L.barWidth / W - 0.01) < 0.003);
+  assert.ok(Math.abs(L.column / L.icon - 1.76) < 0.04);
+  assert.equal(GRID.chipRadius, 0.3);
   assert.deepEqual(A.layout(1920, 1080, GRID, 100, 100), L);
   for (const bad of [null, "x", NaN, 0, -5]) assert.deepEqual(A.layout(1920, 1080, GRID, 100, bad), L);
 });
 
-test("layout: appsSearchScale changes only the search area, appsScale only the rest", () => {
+test("layout: the pill and chips follow the panel's width, so appsScale moves them with it; the shares stay", () => {
+  for (const scale of [60, 100, 130]) {
+    const L = A.layout(1920, 1080, GRID, scale);
+    assert.ok(Math.abs(L.pillWidth / L.panelWidth - 0.62) < 0.012, "scale " + scale);
+    assert.ok(Math.abs(L.pillHeight / L.panelWidth - 0.096) < 0.01);
+  }
+  assert.ok(A.layout(1920, 1080, GRID, 130).pillWidth > A.layout(1920, 1080, GRID).pillWidth);
+  assert.ok(A.layout(1920, 1080, GRID, 60).pillWidth < A.layout(1920, 1080, GRID).pillWidth);
+});
+
+test("layout: appsSearchScale changes only the search area, appsScale moves the rest and the search area with the panel", () => {
   const base = A.layout(1920, 1080, GRID);
   for (const search of [50, 70, 130, 150]) {
     const L = A.layout(1920, 1080, GRID, 100, search);
     assert.deepEqual(pick(L, others(L)), pick(base, others(base)), "search " + search);
     assert.notDeepEqual(pick(L, SEARCH_KEYS), pick(base, SEARCH_KEYS));
+    assert.ok(L.pillWidth <= L.panelWidth);
   }
   for (const scale of [50, 80, 130, 150]) {
     const L = A.layout(1920, 1080, GRID, scale);
-    assert.deepEqual(pick(L, SEARCH_KEYS), pick(base, SEARCH_KEYS), "icons " + scale);
+    assert.notDeepEqual(pick(L, SEARCH_KEYS), pick(base, SEARCH_KEYS));
     assert.notDeepEqual(pick(L, others(L)), pick(base, others(base)));
   }
-  assert.equal(A.layout(1920, 1080, GRID, 100, 50).pillHeight, 33);
+  assert.equal(A.layout(1920, 1080, GRID, 100, 50).pillHeight, Math.round(base.pillHeight / 2));
   assert.ok(A.layout(1920, 1080, GRID, 100, 150).pillWidth > base.pillWidth);
   assert.ok(A.layout(1920, 1080, GRID, 100, 50).pillWidth < base.pillWidth);
 });

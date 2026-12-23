@@ -9,6 +9,7 @@ StartDock is built in slices. Versions before 0.3.0 were never tagged or publish
 - **Apps panel size, again**: a further 0.8 (30% of a 1920 px screen's width and 40% of its height: icon 2.1% of the width, about 41 px, 24 to 64 px). The text follows the icon but never goes under 14 px (`Applications`) and 12 px (chips, labels), so on a small panel it is relatively larger.
 - **`appsScale`** (50 to 150, percent, default 100): the Apps panel's size against that default (`startdock-set appsScale 80`, `startdock-set reset appsScale`). It multiplies the icon before the 24 to 64 px limits; the text minimums stay.
 - **`appsSearchScale`** (50 to 150, percent, default 100): the Apps panel's search area (the pill, `Applications`, the magnifier, the chips) on its own, at the size of #6 by default, and `appsScale` is now only the icon area (icons, grid, labels, panel: back to the 2.35% icon, about 45 px at 1920 px).
+- **Apps panel proportions**: measured again on macOS 27 captures and set as shares of the panel's width: corners 3.7% (were 5.7%), pill 62% x 9.6% and following the panel (it no longer stays fixed when `appsScale` changes; `appsSearchScale` multiplies it), a panel 13.2 icons wide and 0.6 of its width tall, chips with tighter padding and a gap under them, and a thinner scrollbar (1% of the width).
 
 ## 0.3.0 (2026-12-23)
 
