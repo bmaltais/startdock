@@ -182,7 +182,7 @@ Item {
 
   function activate(item) {
     if (item.kind === "system") {
-      const system = DockSystem.clickArgv(item)
+      const system = DockSystem.clickArgv(item, root.trashDir())
       if (system) Quickshell.execDetached(system)
       return
     }
@@ -209,10 +209,12 @@ Item {
     else if (action.type === "quit") argv = DockHyprland.quitWindows(action.addresses)
     else if (action.type === "open") root.launch(item)
     else if (action.type === "keep") root.keep(item)
-    else if (action.type === "openTrash") argv = DockSystem.actionArgv(action, true)
+    else if (action.type === "openTrash") argv = DockSystem.actionArgv(action, true, root.trashDir())
     else if (action.type === "emptyTrash") trash.empty()
     if (argv) Quickshell.execDetached(argv)
   }
+
+  function trashDir() { return DockSystem.trashFilesDir(Quickshell.env("XDG_DATA_HOME"), Quickshell.env("HOME")) }
 
   // Keep in Dock: a pinned app is let go (it stays as a running tile while it runs), any other is pinned at the end of the pins.
   function keep(item) {

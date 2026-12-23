@@ -21,7 +21,7 @@ test("the probe is an argv that prints the first entry (dotfiles too) and stops;
 
 test("a click on Apps opens Omarchy's menu (its search finds the apps), on the Trash opens the trash folder; anything else runs nothing", () => {
   assert.deepEqual(S.clickArgv({ kind: "system", system: "apps" }), ["omarchy-menu", "toggle", "root"]);
-  assert.deepEqual(S.clickArgv({ kind: "system", system: "trash" }), ["gio", "open", "trash:///"]);
+  assert.deepEqual(S.clickArgv({ kind: "system", system: "trash" }, "/t/files"), ["gio", "open", "/t/files"]);
   assert.equal(S.clickArgv({ kind: "app" }), null);
   assert.equal(S.clickArgv({ kind: "system", system: "other" }), null);
   assert.equal(S.clickArgv(null), null);
@@ -30,13 +30,11 @@ test("a click on Apps opens Omarchy's menu (its search finds the apps), on the T
 test("emptying runs `gio trash --empty`, only when the trash is full; a copy is returned, never the shared list", () => {
   assert.deepEqual(S.actionArgv({ type: "emptyTrash" }, true), ["gio", "trash", "--empty"]);
   assert.equal(S.actionArgv({ type: "emptyTrash" }, false), null);
-  assert.deepEqual(S.actionArgv({ type: "openTrash" }, false), ["gio", "open", "trash:///"]);
+  assert.deepEqual(S.actionArgv({ type: "openTrash" }, false, "/t/files"), ["gio", "open", "/t/files"]);
   assert.equal(S.actionArgv({ type: "keep" }, true), null);
   assert.equal(S.actionArgv(null, true), null);
-  S.actionArgv({ type: "openTrash" }).push("x");
-  assert.deepEqual(S.OPEN_TRASH_ARGV, ["gio", "open", "trash:///"]);
 });
 
 test("no command goes through a shell: every argv's first word is a program, none is sh or bash", () => {
-  for (const argv of [S.APPS_ARGV, S.OPEN_TRASH_ARGV, S.EMPTY_TRASH_ARGV, S.trashProbeArgv("/x")]) assert.ok(!/^(ba|z|da)?sh$/.test(argv[0]));
+  for (const argv of [S.APPS_ARGV, S.openTrashArgv("/x"), S.EMPTY_TRASH_ARGV, S.trashProbeArgv("/x")]) assert.ok(!/^(ba|z|da)?sh$/.test(argv[0]));
 });
