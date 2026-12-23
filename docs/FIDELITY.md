@@ -4,8 +4,9 @@ The goal (owner, 2026-12-22): as close as possible to the real macOS Dock (Sequo
 
 Sources, as of 2026-12-22:
 - **[A]** Apple, "Dock overview" in the Mac User Guide, https://support.apple.com/guide/mac-help/dock-mh35859/mac (read): the separator line, up to three recent apps, click behaviour, the Trash. The guide's pages on the Dock *settings* (size, magnification, minimise effect, indicators) were not reachable as text, so those rows rest on **[M]**.
-- **[M]** the author's memory of the macOS Dock: nothing was measured on a Mac. Every number from [M] is marked *unmeasured* and wants a check against a real screenshot.
-- **[T]** the tmkos dock's values (workbench `startdock/README.md`), a starting point.
+- **[M]** the author's memory of the macOS Dock (rows not measured; marked *unmeasured*).
+- **[T]** the tmkos dock's values (workbench `startdock/README.md`), the starting point of slice 1; superseded where a row says *measured*.
+- **[R]** measured from the private reference images (`workbench/startdock/reference-measurements.md`, as of 2026-12-22): 512 Pixels' full-resolution macOS 26 and 27 captures, MacStories, 9to5Mac, Wikimedia. The images are never committed.
 
 Status: **matches**, **close** (same idea, a value or detail differs), **missing** (not built yet; slice 2 or 3 where said), **impossible** (cannot be done on Wayland, with why).
 
@@ -13,26 +14,26 @@ Status: **matches**, **close** (same idea, a value or detail differs), **missing
 
 | Real Dock | StartDock | Status | Source |
 |---|---|---|---|
-| A floating rounded shelf near the bottom edge | `EDGE` = 8 px above the screen edge (the real gap looks like 5 to 8 px) | close, unmeasured | [M], [T] |
-| Shelf only slightly taller than the tiles | tile + 6 above + 10 below (the running dot lives in the 10): 80 px for the default 64 px tile | close, unmeasured | [M] |
-| Corner radius about a quarter of the shelf's height, with a continuous (squircle) corner | 0.25 x height; corners are a superellipse (exponent 3) over a square of 1.3 x the radius, so the curve leaves the edge earlier than a circle's arc (`DockGeometry.squirclePoints`) | close: the exact curve is not Apple's | [M] |
-| Thin light 1 px border | 1 px edge drawn inside the outline (dark: white 0.20, light: white 0.88) | matches the tokens | [T] |
-| Soft inner highlight along the top | a 7 px gradient from the highlight colour (dark 0.22, light 0.96) to nothing, under the edge | close | [T], [M] |
-| Translucent glass: tint plus background blur | tint rgb(34 36 46 / .42) dark, white / .74 light; Hyprland blurs behind the layer surface (`omarchy-startdock` layer rule, `ignore_alpha` .35); verified in the test session against a window of text behind the shelf | matches (blur strength is the user's Hyprland `decoration:blur`, not the spec's 26 px) | [T] |
-| Soft shadow under the shelf | 0 6 px 22 px, black .45 dark / .16 light | matches the token | [T] |
-| Light and dark follow the system appearance | follows Omarchy: `colorScheme` `theme` reads the luminance of the theme's background (a light theme is a light dock); `light` and `dark` force it | close: the shell has no mode flag a plugin can read | [M] |
+| A floating rounded shelf at the bottom edge, 0.10 T above it | `edge` = 0.10 T (T = tile size), whole px | matches | [R] |
+| Shelf 1.70 T tall: 0.33 T above the tile, 0.37 T below (the dot's zone), 0.34 T at the sides | the same ratios, rounded to whole px (`DockGeometry.measures`, `DockStyle.GEOM`) | matches | [R] |
+| Corner radius about 0.55 T, a continuous (squircle) corner | radius 0.55 T on a superellipse (exponent 3, reach 1.4 radii: `GEOM.cornerReach`, tuned by eye against the capture) | close: Apple's exact curve is not published | [R] |
+| Glass: a fill of only about 10 to 18% white over a strongly blurred backdrop, in the dark look too | fill white 0.13 (light) and 0.15 (dark) over Hyprland's blur (`ignore_alpha` 0.06 so the thin fill is still blurred behind) | matches in colour; the blur's strength is the user's Hyprland `decoration:blur`, not the Dock's | [R] |
+| Rim: about 1 pt, white 25 to 40%, brighter at the bottom than the top, plus a soft light band just inside it | 1 px ring with a vertical gradient (white 0.22 top, 0.38 bottom) and a three-step soft band (0.07 T wide, white 0.10 fading inwards) | close: the real rim is brightest on the left edge; ours is a vertical gradient | [R] |
+| Lensing: the backdrop is refracted at the rim (Liquid Glass) | none | **impossible on Wayland compositor blur**: Hyprland blurs and tints what is behind a layer, it cannot displace it | [R] |
+| Very faint shadow (about 7% darkening under the bottom rim) | black 0.12 (light 0.10), blur 0.45, 0.03 T down; kept under `ignore_alpha` x 2 so its tail is not blurred into a halo | matches | [R] |
+| Light and dark follow the system appearance | follows Omarchy: `colorScheme` `theme` reads the luminance of the theme's background; `light` and `dark` force it | close: the shell has no mode flag a plugin can read | [M] |
 | Shelf widens when magnified, as the icons spread | yes, the shelf ends follow the row | matches | [M], [T] |
 
 ## Tiles
 
 | Real Dock | StartDock | Status | Source |
 |---|---|---|---|
-| Default tile about 64 px | 64 px (16 to 128), `size` | close: the real default is `tilesize` 48 on recent laptops by the author's memory; the owner asked for about 64 | [M], owner |
-| Icons keep their own shape; no plate under them | the app's icon is drawn as the theme made it: **no squircle clip and no plate**. Decision: freedesktop icons come in every shape (round, folder, square with their own background); a plate under a transparent one would be a second guess about the icon, and clipping a round one would cut it. The tmkos clip was for its own glyphs | decision | owner, 2026-12-22 |
+| Default tile 46 pt in the 2x capture | 64 px (16 to 128), `size`; every other length follows from it | close: the owner asked for about 64; at `size` 46 StartDock's shelf is the capture's, pixel for pixel | [R], owner |
+| macOS 26: an icon that fills its tile with the squircle is drawn as it is; any other icon sits, smaller, on a grey plate | the same, decided by `DockPlate.analyse` from the icon's alpha (below); no setting, as in the real Dock | matches in look; the detection is a heuristic | [R] (press and one capture; **not in Apple's HIG text: confidence medium**) |
 | An app with no icon | a letter on a squircle gradient (the only squircle tile) | close | [M] |
-| Soft shadow under each icon | 0 2 px, blur about 3 px, black .45 / .16 (the shelf's shadow colour) | close | [M] |
-| Gap between icons | 6 px between tiles | close, unmeasured | [T] |
-| Separator line between pinned apps and the rest | a 1 px line, 70% of the tile, in a 12 px slot, when something unpinned is running | matches | [A] |
+| Soft shadow under each icon | 0 2 px, blur about 3 px, black .18 (light) / .30 (dark) (`iconShadow`) | close | [R] |
+| Gap between icons: 0.34 T | 0.34 T, whole px | matches | [R] |
+| Separator line between pinned apps and the rest: 1 pt wide, 1.3 T long, 0.52 T from each tile, dark in the light look | a 1 px line, 1.3 T, centred in the shelf, in a 0.36 T slot (0.52 T to each tile); black .45 light, white .30 dark (dark look: the capture's is on a near-black dock, estimate) | matches | [A], [R] |
 | Up to three recent apps after the separator | `recents` (default on): up to 3 recently used, not pinned and not running, after the running apps behind their own separator; the line between sections is drawn only where both sides have a tile | matches the guide; what counts as recently used is the author's reading (first seen running, or launched from the dock) | [A], [M] |
 | Trash at the end, folders and files on the right of the separator | not built | missing (slice 3) | [A] |
 | Launchpad / app grid icon | not built | missing (slice 3) | [M] |
@@ -41,9 +42,9 @@ Status: **matches**, **close** (same idea, a value or detail differs), **missing
 
 | Real Dock | StartDock | Status | Source |
 |---|---|---|---|
-| A small dot under a running app, inside the shelf | 4 px dot, 3 px under the tile, inside the shelf's lower padding; white .85 dark, rgb(40 40 46) .8 light; `indicators` turns it off | matches | [M], [T] |
+| A 4 pt dot under a running app, constant size, centred 0.14 T above the shelf's bottom; near black in the light look, light grey (luma 218) in the dark | 4 px dot at that distance; rgb(8 8 8) light, rgb(218 218 218) dark; `indicators` turns it off | matches | [R] |
 | (not in macOS) dot for an app that is only minimised or on another workspace | the dot is dimmed to 45% when every window is minimised (a special workspace) or on a workspace no monitor shows | extension | author |
-| Hover label: a rounded chip above the tile with a small caret to it, appearing after a short delay and fading | chip with 11 px / 6 px padding, radius 9, 13 px sans text, a 14 x 6 caret; first label after 220 ms, then instant from tile to tile; 110 ms fade. Dark chip in both looks (rgb(38 38 44 / .88)) | close: the real light-mode label may be light, not checked | [M], [T] |
+| Hover label: a rounded chip with a small rounded caret above the tile (0.50 T tall, 0.20 T radius, font 0.27 T, 0.26 T side padding, caret 0.26 x 0.12 T, tip 0.16 T above the shelf), light translucent (white about 0.66 over the backdrop) with dark text in the light look; appears after a short delay | the same ratios (`GEOM.chip*`, `caret*`); light chip white .66, text rgb(28 32 31), rim white .8; dark look: a dark translucent chip (estimate, no capture); the tip is above the shelf, or above the magnified tile's top when that is higher; first label after 220 ms, then instant tile to tile; 110 ms fade | close: from one beta-era 9to5Mac capture (T about 102 px); the dark chip and the delay are estimates | [R] |
 | Red badge counts | not built | missing | [A] |
 
 ## Motion
@@ -83,21 +84,35 @@ Status: **matches**, **close** (same idea, a value or detail differs), **missing
 | Multiple monitors | the first screen only | missing (slice 2b) | |
 | Command-click, Option-click | not built | missing | [A] |
 
-## Differences found against the measured reference (2026-12-22, not yet applied)
+## Measured against the reference (2026-12-22, applied)
 
-`workbench/startdock/reference-measurements.md` was written while slice 2a was being built; the menu's numbers were applied (the table above), the shelf's and tiles' were not, to keep 2a's diff to what it was briefed for. From the measured macOS 26 Dock (light, default size, images kept private), with T the tile size:
+Side-by-side checks in the devkit session (images of the reference are private and not committed; ours are in `docs/screenshots/`). T is the tile size. The comparison is made at `size` 46 (the capture's 46 pt at 1x), the reference scaled to 50%, over the same backdrop (the capture's own wallpaper as the session's wallpaper, scratch only). Reference values are from `workbench/startdock/reference-measurements.md` (D26 = 512 Pixels macOS 26 desktop, MS = MacStories, ST26 = stacks capture, 9to5 = 9to5Mac beta).
 
-| Item | Reference | StartDock now | Next step |
+| Item | Reference value (image) | Ours at T = 46 | Match? |
 |---|---|---|---|
-| Gap between tiles, padding above, below and at the sides | all about 0.34 T | 6, 6, 10, 10 px (0.09 to 0.16 T) | make them ratios of `size` in `DockGeometry.js` |
-| Shelf height | 1.70 T | 1.25 T (80 px for 64) | follows from the padding |
-| Shelf corner radius | 0.55 to 0.6 T (concentric with the tile corner + padding) | 0.25 of the height, about 0.31 T | `shelfRadius` |
-| Distance of the shelf from the screen's bottom | 0.10 T | 8 px | ratio |
-| Running dot | about 4 pt, constant; centre 0.14 T above the shelf's bottom; near black in light, light grey in dark | 4 px, near the tile; white (dark) and near black (light) | position |
-| Separator | 1.3 T long, 1 pt wide, 0.5 T extra room each side | 0.7 T, 12 px room | `SEP`, the line |
-| Shelf fill | white 0.10 to 0.18 over the blur, in dark too (still light glass) | dark tint rgb(34 36 46 / .42) | the shelf's tokens |
-| Rim | 1 to 2 px, white 25 to 40%, brighter at the bottom | 1 px, white .2 dark / .88 light | tokens |
-| Shadow | very faint | 0 6 px 22 px, .45 dark | tokens |
-| Non-conforming icons on a grey plate (macOS 26) | reported by the press and seen in one MacStories image; not in Apple's guidelines text; 27 betas may be reversing it | none: icons drawn as the theme made them | owner's call; not applied |
-| Default tile size | 46 pt in the capture | 64 px | owner asked for about 64 |
-| Hover label, magnification, Dock menu | not found in any public image | author's values | wait for the owner's captures |
+| Shelf height | 1.70 T (D26: 156 px at T = 92) | 78 px = 1.70 T | yes |
+| Padding above / below / sides | 0.33 / 0.36 / 0.35 T (D26) | 15 / 17 / 16 px (0.33 / 0.37 / 0.35) | yes |
+| Gap between tiles | 0.34 T (D26, MS) | 16 px (0.35) | yes |
+| Distance from the screen's bottom | 0.10 T (D26) | 5 px (0.11) | yes |
+| Shelf corner radius | 0.55 to 0.6 T; the curve spans about 0.6 T along the top (D26) | 25 px (0.55 T), superellipse reach 1.4: the curve spans a little over 0.6 T | close: by eye the corners match; Apple's curve is not published |
+| Running dot | 4 pt, centre 0.14 T above the bottom, black (D26) / luma 218 (DK26) | 4 px, centre 6.4 px (0.14 T) above the bottom, rgb(8 8 8) / rgb(218 218 218) | yes |
+| Separator | 1 pt, 1.26 to 1.33 T, 0.52 T from each tile (D26, ST26) | 1 px, 60 px (1.30 T), 24 px slot, 0.52 T from each tile | yes |
+| Fill | white about 0.10 to 0.18 over the blur; D26 inside (139,168,156) | white 0.13 light, 0.15 dark; inside (140,167,156) over the same backdrop | yes |
+| Rim | 1 to 2 px at 2x, white 25 to 40%, brighter at the bottom, brightest on the left; soft inner band (D26) | 1 px, white 0.22 top to 0.38 bottom, band 0.07 T; left edge (171,190,181) over fill (140,167,156) vs (168,209,198) in D26 | close: ours is a vertical gradient, the capture is brightest on the left |
+| Blur | strong, backdrop survives as soft blobs (D26) | Hyprland's own `decoration:blur` (the session's default): blobs survive more than in the capture | close: not tunable per layer |
+| Refraction / lensing | a light lens band hugging the rim (D26 zoom) | none | **impossible on Wayland compositor blur** |
+| Shadow | about 7% darkening under the bottom rim (MS) | black 0.10 to 0.12, soft | yes |
+| Dark look | still light-tinted glass; dot luma 218 (DK26) | the same material, dot grey; compared with DK26 over the same backdrop | yes |
+| Plate for non-conforming icons | mid-grey (135 to 141 top, 128 bottom), rounded square, icon about 0.7 of it (MS, one capture) | plate rgb(141) to rgb(128), radius 0.225 T, icon 0.70 of it, 1 px white .25 rim | yes (one capture: confidence medium) |
+| Hover label | 0.50 T tall, font 0.27 T, caret rounded, white 0.62 to 0.70 over the backdrop, tip 0.16 T above the shelf (9to5, beta) | the same ratios; white .66 | close: one beta-era capture; no dark-look capture |
+| Magnification | not in any image | cosine curve, reach 2.6 T, unchanged; grows from the shelf's baseline; neighbours keep the 0.34 T gap (test at 32 to 128 px) | not comparable |
+| Dock menu | not in any image | slice 2a's values (macOS 26's system menu) kept | not comparable |
+| Default tile size | 46 pt in the capture | 64 px | owner's call, kept |
+
+### Icons on a plate: the detection
+
+`DockTile.qml` draws the icon into a 32 x 32 canvas once and `DockPlate.analyse` reads its alpha. An icon is drawn **as it is** when its opaque box is square (6%), its four corner cells are transparent, it spans at least 70% of the tile and at least 92% of its box matches a rounded square of the macOS radius (0.225); it is then scaled up so the box fills the tile (at most 1.35 x). Every other icon goes on the plate, at 0.70 of it. Until the icon has been read it is drawn as it is.
+
+Surveyed on the machine's real icons (`DockPlate.analyse` over `magick`-rendered 32 px alphas, 2026-12-22): foot, kitty, alacritty, VS Code, obsidian: as is; nemo, chromium, firefox, Nautilus, Dolphin, discord, spotify, steam, gimp, vlc, blender, btop, signal, Calculator: plate. In the session, ghostty's icon (a monitor with a stand) also passes as a rounded square.
+
+Failure cases (a heuristic on 32 px of alpha): a squircle icon whose box is not square because of a stand or a glow (nemo's folder, Nautilus and Calculator have a 23 to 30 px box by 25 to 30: plated) is plated; a squircle icon smaller than 70% of its tile (a large transparent margin and a drop shadow whose alpha is above 50%) is plated or, with a hard halo, counted into its box; a flat square icon is plated (as the brief says) even when it is a fine app icon; a conforming icon with an uneven margin is re-centred on its opaque box, which moves it a few px. macOS 27 betas may be reversing the plate (Rogue Amoeba, 2026-06-26); StartDock follows the 26 behaviour until a 27 capture shows otherwise.

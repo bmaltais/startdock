@@ -22,11 +22,11 @@ A value of the wrong type or out of range falls back to the default, or is clamp
 
 Pinned apps first, in pin order; then, after a separator, every other app that has a window, in the order its first window opened (or the order the user dragged them into, kept while they run); then, with `recents` on, the recent apps behind a second separator. A separator is drawn only between two sections that both have a tile (`DockModel.compose`): pinned | running | recent, so with nothing running there is one line between the pinned and the recent apps. An app is its desktop entry (found from the window's class, a Chromium web app's alias, or a unique Name). All of an app's windows are on one tile. A window whose app is not found has a tile of its own per class, with the class's first letter on a squircle.
 
-Icons come from `IconResolver.qml` (Qt's theme lookup, then a search of the icon folders), drawn as they are: no clip, no plate. A window's class arrives a moment after the window: a window with none is held back up to 3 s.
+Icons come from `IconResolver.qml` (Qt's theme lookup, then a search of the icon folders), drawn by `DockTile.qml` as macOS 26 does (`DockPlate.js`, docs/FIDELITY.md "Icons on a plate"): an icon that fills its tile with its own rounded-square shape as it is (scaled up to fill when it has a margin), any other on a grey plate at 0.70 of it. A window's class arrives a moment after the window: a window with none is held back up to 3 s.
 
 ## Dots
 
-A tile with at least one window has a 4 px dot under it, inside the shelf. It is dimmed (45%) when every window is on a special workspace (minimised, scratchpad) or on a workspace no monitor shows.
+A tile with at least one window has a 4 px dot under it, centred 0.14 T above the shelf's bottom (the size is constant, not a ratio). It is dimmed (45%) when every window is on a special workspace (minimised, scratchpad) or on a workspace no monitor shows.
 
 ## Input (`DockHyprland.js`, `DockReorder.js`, `DockMenu.js`)
 
@@ -63,23 +63,27 @@ See `FIDELITY.md`. Only while the pointer is inside the shelf's ends and no high
 
 .62 s per jump, 45% of the tile, until the app has a window and at least two jumps have run, 6 s at most. It is the tile's, so it does not restart when the tiles are rebuilt for another reason.
 
+## Geometry (`DockGeometry.js`, `DockStyle.GEOM`)
+
+Every length is a ratio of the tile size T (`size`), rounded to whole px, measured from the real macOS 26 Dock: shelf 1.70 T (0.33 T above the tiles, 0.37 T below, 0.34 T at the sides), 0.34 T between tiles, 0.10 T from the screen's bottom, corner radius 0.55 T, separator 1.3 T long and 1 px wide in a 0.36 T slot (0.52 T from each tile), dot 4 px. The ratios are in `DockStyle.GEOM`, the pixel rules in `DockGeometry.measures(size)`; nothing else in the plugin has a length of its own for the shelf, so every `size` scales.
+
 ## Hover label
 
-A dark chip with a caret above the hovered tile, 220 ms after the pointer arrives, at once from tile to tile, 110 ms fade.
+A translucent chip with a small rounded caret above the hovered tile, 220 ms after the pointer arrives, at once from tile to tile, 110 ms fade. Sizes are ratios of T (`GEOM.chip*`, `caret*`): 0.50 T tall, font 0.27 T (at least 11 px), 0.20 T radius; the caret's tip is 0.16 T above the shelf's top, or above the magnified tile's top when that is higher. Light chip in the light look, dark in the dark.
 
 ## Look (`DockStyle.js`)
 
-Two token sets (dark, light), the only colours in the plugin. Tint, 1 px edge, top highlight, shadow.
+Two token sets (dark, light), the only colours in the plugin. The shelf is a thin white fill (0.13 light, 0.15 dark: the real Dock is light-tinted glass in both) over Hyprland's blur, a 1 px rim brighter at the bottom, a soft light band inside the rim and a faint shadow. Lensing at the rim is not possible with compositor blur.
 
 ## Blur
 
 The shelf is see-through; Hyprland blurs behind it for a layer surface named by a rule. Omarchy's own dock does this with a rule in its toggles (`default/hypr/toggles/dock-glassy.lua`, namespace `omarchy-dock`, `blur`, `ignore_alpha` 0.3), written by `omarchy-dock sync-glass` for its own namespace. StartDock does what StartBar does for `omarchy-startbar`: at start, and after every `configreloaded` event, it runs one named rule with `hyprctl eval`:
 
 ```lua
-hl.layer_rule({ name = "startdock-glass", match = { namespace = "^omarchy-startdock$" }, blur = true, ignore_alpha = 0.35, no_anim = true, animation = "none" })
+hl.layer_rule({ name = "startdock-glass", match = { namespace = "^omarchy-startdock$" }, blur = true, ignore_alpha = 0.06, no_anim = true, animation = "none" })
 ```
 
-Naming the rule makes a rerun replace it. `ignore_alpha` 0.35 sits under the dark tint's alpha (0.42): the shadow's tail and the antialiased corners are not blurred, the shelf is. It is inert while Hyprland's blur is off.
+Naming the rule makes a rerun replace it. `ignore_alpha` 0.06 sits under the fill's alpha (0.13 at the least): the shadow's tail (at most 0.12 and fading) and the antialiased corners are mostly not blurred, the shelf is. It is inert while Hyprland's blur is off.
 
 ## Space
 

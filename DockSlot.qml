@@ -31,21 +31,20 @@ Item {
 
   Rectangle {
     visible: slot.isSep && slot.present
-    width: 1
-    height: slot.dock.size * 0.7
-    x: slot.center - 0.5
-    y: slot.surface.tileTop + slot.dock.size * 0.15
-    radius: 0.5
+    width: DockStyle.GEOM.sepWidth
+    height: slot.surface.gm.sepLength
+    x: slot.center - width / 2
+    y: slot.surface.shelfY + Math.round((slot.surface.shelfHeight - slot.surface.gm.sepLength) / 2)
     color: slot.dock.paint(slot.dock.tk.line)
   }
 
   Rectangle {
     visible: slot.present && !slot.isDragged && !!slot.item && slot.item.kind === "app" && slot.item.running && slot.dock.view.indicators
-    width: DockGeometry.DOT
-    height: DockGeometry.DOT
-    radius: DockGeometry.DOT / 2
-    x: slot.center - DockGeometry.DOT / 2
-    y: slot.surface.shelfY + DockGeometry.dotTop(slot.dock.size)
+    width: slot.surface.gm.dot
+    height: slot.surface.gm.dot
+    radius: slot.surface.gm.dot / 2
+    x: slot.center - slot.surface.gm.dot / 2
+    y: slot.surface.shelfY + Math.round(DockGeometry.dotTop(slot.dock.size))
     color: slot.dock.paint(slot.dock.tk.dot)
     opacity: slot.item && slot.item.dimmed ? 0.45 : 1
   }
@@ -62,7 +61,10 @@ Item {
     bouncing: !!slot.dock.bounces[slot.key]
     letterTop: slot.dock.paint(slot.dock.tk.letterTop)
     letterBottom: slot.dock.paint(slot.dock.tk.letterBottom)
-    shadowColor: slot.dock.paint(slot.dock.tk.shadow)
+    shadowColor: slot.dock.paint(slot.dock.tk.iconShadow)
+    plateTop: slot.dock.paint(slot.dock.tk.plateTop)
+    plateBottom: slot.dock.paint(slot.dock.tk.plateBottom)
+    plateEdge: slot.dock.paint(slot.dock.tk.plateEdge)
     onJumped: slot.jumped()
   }
 }

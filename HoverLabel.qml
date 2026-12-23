@@ -1,7 +1,9 @@
-// The chip that names the hovered tile: a dark translucent rounded label with a small caret pointing down at the tile. It appears after a
+// The chip that names the hovered tile: a translucent rounded label with a small rounded caret pointing down at the tile (its sizes are
+// ratios of the tile size, DockStyle.GEOM, measured from a macOS 26 capture). It appears after a
 // short delay when the pointer arrives, follows at once from tile to tile, and fades.
 import QtQuick
 import QtQuick.Shapes
+import "DockStyle.js" as DockStyle
 
 Item {
   id: label
@@ -16,9 +18,11 @@ Item {
   property color chipEdge: "transparent"
   property color textColor: "white"
   property int delayMs: 220
+  // The dock's tile size, which the chip's measures follow.
+  property real size: 64
 
-  readonly property int caretWidth: 14
-  readonly property int caretHeight: 6
+  readonly property real caretWidth: DockStyle.GEOM.caretWidth * label.size
+  readonly property real caretHeight: DockStyle.GEOM.caretHeight * label.size
   readonly property int chipHeight: chip.height
   // Shown once `wanted` has held for the delay; hidden at once when it goes (the fade is the opacity's).
   property bool shown: false
@@ -49,9 +53,9 @@ Item {
 
   Rectangle {
     id: chip
-    width: caption.implicitWidth + 22
-    height: caption.implicitHeight + 12
-    radius: 9
+    width: caption.implicitWidth + 2 * DockStyle.GEOM.chipPadX * label.size
+    height: Math.max(caption.implicitHeight + 8, DockStyle.GEOM.chipHeight * label.size)
+    radius: DockStyle.GEOM.chipRadius * label.size
     color: label.chipColor
     border.width: 1
     border.color: label.chipEdge
@@ -62,15 +66,16 @@ Item {
       text: label.text
       textFormat: Text.PlainText
       color: label.textColor
-      font.pixelSize: 13
+      font.pixelSize: Math.max(DockStyle.GEOM.chipFontMin, Math.round(DockStyle.GEOM.chipFont * label.size))
     }
   }
 
+  // The caret: a triangle with a rounded tip, as wide as `caretWidth` at the chip.
   Shape {
     x: label.pointX - label.x - label.caretWidth / 2
-    y: chip.height - 1
+    y: chip.height
     width: label.caretWidth
-    height: label.caretHeight + 1
+    height: label.caretHeight
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
       fillColor: label.chipColor
@@ -78,8 +83,9 @@ Item {
       strokeWidth: -1
       startX: 0
       startY: 0
+      PathLine { x: label.caretWidth * 0.36; y: label.caretHeight * 0.72 }
+      PathQuad { x: label.caretWidth * 0.64; y: label.caretHeight * 0.72; controlX: label.caretWidth / 2; controlY: label.caretHeight * 1.2 }
       PathLine { x: label.caretWidth; y: 0 }
-      PathLine { x: label.caretWidth / 2; y: label.caretHeight + 1 }
       PathLine { x: 0; y: 0 }
     }
   }

@@ -1,46 +1,58 @@
 // Where the shelf and the tiles sit (docs/SPEC.md "Geometry"). No Quickshell or QML imports.
 //
-// The shelf floats EDGE from the screen's bottom. Across, it is the tile's size plus PADIN above and PADOUT below (the running dot lives
-// in PADOUT); along, SIDE past the first and the last tile. Tiles are GAP apart; the separator takes SEP of room.
+// Every length is a ratio of the tile size T (the ratios are DockStyle.GEOM, measured from the real macOS 26 Dock: docs/FIDELITY.md), rounded
+// to whole pixels, so the Dock scales with `size`. The shelf floats `edge` from the screen's bottom; across, it is the tile plus `padTop`
+// above and `padBottom` below (the running dot lives in the lower one); along, `side` past the first and the last tile. Tiles are `gap`
+// apart; the separator is a slot of `sep` with the line in its middle.
 
-var EDGE = 8;
-var GAP = 6;
-var SEP = 12;
-var PADIN = 6;
-var PADOUT = 10;
-var SIDE = 10;
-var DOT = 4;
-var DOT_GAP = 3;          // from the tile's bottom to the dot's top
-var RADIUS_FRACTION = 0.25;   // of the shelf's height
-var LABEL_ROOM = 56;      // above the magnified tiles: the label chip, its caret and the gap
+.import "DockStyle.js" as DockStyle
+
+var LABEL_ROOM = 0.9;     // of T, above the magnified tiles: the label chip, its caret and the gap
 
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
-// The shelf's height for tiles of size `size`.
-function shelfHeight(size) { return size + PADIN + PADOUT; }
+function scaled(size, ratio) { return Math.round(size * ratio); }
 
-// The shelf's corner radius.
-function shelfRadius(size) { return shelfHeight(size) * RADIUS_FRACTION; }
+// All the lengths for tiles of size `size`, in px: { gap, side, padTop, padBottom, edge, sep, sepLength, radius, dotCentre, dot }.
+function measures(size) {
+  var g = DockStyle.GEOM;
+  return {
+    gap: scaled(size, g.gap), side: scaled(size, g.padSide), padTop: scaled(size, g.padTop), padBottom: scaled(size, g.padBottom), edge: scaled(size, g.edge),
+    sep: scaled(size, g.sepSlot), sepLength: scaled(size, g.sepLength), radius: size * g.radius, dotCentre: size * g.dotCentre, dot: g.dot,
+  };
+}
+
+function gap(size) { return measures(size).gap; }
+
+// The shelf's height for tiles of size `size`: 1.70 T.
+function shelfHeight(size) { var m = measures(size); return size + m.padTop + m.padBottom; }
+
+// The shelf's corner radius: 0.55 T.
+function shelfRadius(size) { return measures(size).radius; }
+
+// How far the tiles' bottom is from the screen's bottom (at rest).
+function tileRise(size) { var m = measures(size); return m.edge + m.padBottom; }
 
 // How tall the layer surface is: the shelf, what the biggest tile rises above it, the bounce's height and the label.
 function windowHeight(size, magnify) {
   var top = Math.max(size, magnify || 0);
-  return Math.ceil(EDGE + shelfHeight(size) + (top - size) + size * 0.45 + LABEL_ROOM);
+  return Math.ceil(measures(size).edge + shelfHeight(size) + (top - size) + size * 0.45 + size * LABEL_ROOM);
 }
 
 // The tiles' rest positions along the row, centred in `span`: [{ a, w, sep }], `a` the start, `w` the length. `items` come from
 // DockModel.buildItems (an item with kind "sep" is a separator).
 function restSlots(items, size, span) {
+  var m = measures(size);
   var a = 0;
   var slots = [];
   for (var i = 0; i < items.length; i++) {
     var sep = items[i].kind === "sep";
-    var w = sep ? SEP : size;
+    var w = sep ? m.sep : size;
     slots.push({ a: a, w: w, sep: sep });
-    a += w + GAP;
+    a += w + m.gap;
   }
-  var total = a - GAP;
-  var origin = (span - Math.max(total, 0)) / 2;
+  var total = a - m.gap;
+  var origin = Math.round((span - Math.max(total, 0)) / 2);   // whole pixels, so the shelf's edges are crisp
   return slots.map(function (s) { return { a: s.a + origin, w: s.w, sep: s.sep }; });
 }
 
@@ -61,20 +73,18 @@ function centresByKey(items, size, span) {
 // The shelf of the row at rest (`slots` from restSlots) in a surface `width` x `height`: { x, y, width, height }.
 function restShelf(slots, size, width, height) {
   var n = slots.length;
+  var m = measures(size);
   var first = n ? slots[0].a : width / 2;
   var last = n ? slots[n - 1].a + slots[n - 1].w : width / 2;
-  return { x: first - SIDE, y: height - EDGE - shelfHeight(size), width: last - first + SIDE * 2, height: shelfHeight(size) };
+  return { x: first - m.side, y: height - m.edge - shelfHeight(size), width: last - first + m.side * 2, height: shelfHeight(size) };
 }
 
-// The outline of a rounded rectangle whose corners are continuous, as a superellipse of exponent N over a square of CORNER_REACH times
+// The outline of a rounded rectangle whose corners are continuous, as a superellipse of exponent `cornerN` over a square of `cornerReach` times
 // the radius: the curve leaves the straight edge earlier and more gently than a circle's arc, as Apple's corners do. Points go clockwise from the
 // top edge's start, `steps` per corner. A radius too big for the box is cut down to half its shorter side.
-var CORNER_N = 3;
-var CORNER_REACH = 1.3;
-
 function squirclePoints(w, h, r, steps) {
   var n = steps || 14;
-  var reach = Math.min(r * CORNER_REACH, Math.min(w, h) / 2);
+  var reach = Math.min(r * DockStyle.GEOM.cornerReach, Math.min(w, h) / 2);
   var pts = [];
   // [corner x, corner y, start angle]: top-right, bottom-right, bottom-left, top-left
   var corners = [[w - reach, reach, -Math.PI / 2], [w - reach, h - reach, 0], [reach, h - reach, Math.PI / 2], [reach, reach, Math.PI]];
@@ -83,21 +93,21 @@ function squirclePoints(w, h, r, steps) {
       var t = corners[c][2] + (Math.PI / 2) * (i / n);
       var cs = Math.cos(t);
       var sn = Math.sin(t);
-      var px = Math.sign(cs) * Math.pow(Math.abs(cs), 2 / CORNER_N);
-      var py = Math.sign(sn) * Math.pow(Math.abs(sn), 2 / CORNER_N);
+      var px = Math.sign(cs) * Math.pow(Math.abs(cs), 2 / DockStyle.GEOM.cornerN);
+      var py = Math.sign(sn) * Math.pow(Math.abs(sn), 2 / DockStyle.GEOM.cornerN);
       pts.push({ x: corners[c][0] + px * reach, y: corners[c][1] + py * reach });
     }
   }
   return pts;
 }
 
-// Where a tile's running dot sits, across: from the shelf's top.
-function dotTop(size) { return PADIN + size + DOT_GAP; }
+// Where a tile's running dot sits, across: its top, from the shelf's top (the dot is centred `dotCentre` above the shelf's bottom).
+function dotTop(size) { var m = measures(size); return shelfHeight(size) - m.dotCentre - m.dot / 2; }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    EDGE: EDGE, GAP: GAP, SEP: SEP, PADIN: PADIN, PADOUT: PADOUT, SIDE: SIDE, DOT: DOT, DOT_GAP: DOT_GAP, LABEL_ROOM: LABEL_ROOM,
-    RADIUS_FRACTION: RADIUS_FRACTION, clamp: clamp, shelfHeight: shelfHeight, shelfRadius: shelfRadius, windowHeight: windowHeight,
-    restSlots: restSlots, indexByKey: indexByKey, centresByKey: centresByKey, restShelf: restShelf, squirclePoints: squirclePoints, dotTop: dotTop,
+    LABEL_ROOM: LABEL_ROOM, clamp: clamp, measures: measures, gap: gap, shelfHeight: shelfHeight, shelfRadius: shelfRadius, tileRise: tileRise,
+    windowHeight: windowHeight, restSlots: restSlots, indexByKey: indexByKey, centresByKey: centresByKey, restShelf: restShelf,
+    squirclePoints: squirclePoints, dotTop: dotTop,
   };
 }

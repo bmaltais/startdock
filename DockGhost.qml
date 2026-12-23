@@ -48,7 +48,10 @@ Item {
     letter: ghost.item && ghost.item.letter ? ghost.item.letter : ""
     letterTop: ghost.dock.paint(ghost.dock.tk.letterTop)
     letterBottom: ghost.dock.paint(ghost.dock.tk.letterBottom)
-    shadowColor: ghost.dock.paint(ghost.dock.tk.shadow)
+    shadowColor: ghost.dock.paint(ghost.dock.tk.iconShadow)
+    plateTop: ghost.dock.paint(ghost.dock.tk.plateTop)
+    plateBottom: ghost.dock.paint(ghost.dock.tk.plateBottom)
+    plateEdge: ghost.dock.paint(ghost.dock.tk.plateEdge)
   }
 
   Rectangle {

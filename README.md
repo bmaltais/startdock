@@ -19,7 +19,7 @@ The goal is the real Dock, not a lookalike: [docs/FIDELITY.md](docs/FIDELITY.md)
 
 ## What it does
 
-- **Tiles.** Pinned apps, then (after a separator) every other app with a window. Icons are the theme's, as they are drawn; an app with none gets a letter.
+- **Tiles.** Pinned apps, then (after a separator) every other app with a window. An icon that fills its tile with a rounded square is drawn as it is; any other sits on a grey plate, as in macOS 26 ([docs/FIDELITY.md](docs/FIDELITY.md) says how it decides). An app with no icon gets a letter. Every length (shelf, gaps, corner, separator) is a ratio of the tile size, measured from the real Dock.
 - **Running dot** under an app with windows, dimmed while all of them are minimised or on another workspace.
 - **Click** an app with no window to launch it (through Omarchy's launcher), with a window to focus it; with several windows, a click on the app in front steps to the next.
 - **Magnification** by a cosine of the distance to the pointer: the row spreads, the tile under the pointer stays under it, tiles rise from the shelf, and it eases in and out.

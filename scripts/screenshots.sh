@@ -53,10 +53,12 @@ for look in dark light; do
   "$dev" set "{\"colorScheme\": \"$look\"}" >/dev/null
   "$dev" move 1100 100 >/dev/null
   sleep 1
-  shot "$look-idle"; crop "$look-idle" "560x150+360+650"
-  "$dev" move 585 758 >/dev/null
+  shot "$look-idle"; crop "$look-idle" "560x180+360+620"
+  # the pointer on the third tile (its middle, from the dock's own layout)
+  read -r hx hy < <("$dev" ipc io.github.bmaltais.startdock layout | jq -r '.tiles[2] | "\(.x + .width / 2 | floor) \(.y + .height / 2 | floor)"')
+  "$dev" move "$hx" "$hy" >/dev/null
   sleep 1
-  shot "$look-magnified"; crop "$look-magnified" "640x190+320+610"
+  shot "$look-magnified"; crop "$look-magnified" "640x240+320+560"
 done
 
 # The launch bounce: a pinned app that takes four seconds to open a window (a desktop entry made in the session's own home), clicked while
@@ -82,7 +84,7 @@ read -r ph tx ty tw <<<"$tile"
 "$dev" move 1100 100 >/dev/null
 for n in 1 2 3 4; do
   "$dev" shot "$out/dark-bounce-$n.png" >/dev/null
-  crop "dark-bounce-$n" "560x200+360+600"
+  crop "dark-bounce-$n" "560x240+360+560"
 done
 echo "  $out/dark-bounce-1..4.png"
 
@@ -118,8 +120,17 @@ fx=$(tile_x app:foot)
 "$dev" rclick "$fx" 752 >/dev/null; sleep 1
 keys Down Down Down Down Down Down Return   # the three windows, Options, Hide, Quit
 sleep 2; away
-shot dock-recents; crop dock-recents "560x150+360+650"
-echo "  $out/menu-running.png menu-options.png drag-reorder.png drag-remove.png dock-recents.png"
+shot dock-recents; crop dock-recents "620x180+330+620"
+# The light look of the same: the recents and a menu of a tile that is not running.
+"$dev" set '{"colorScheme": "light"}' >/dev/null
+sleep 1
+shot dock-recents-light; crop dock-recents-light "620x180+330+620"
+fx=$(tile_x app:foot)
+"$dev" rclick "$fx" 752 >/dev/null; sleep 1
+shot menu-recent-light; tile_crop menu-recent-light "$fx"
+keys Escape
+away
+echo "  $out/menu-running.png menu-options.png drag-reorder.png drag-remove.png dock-recents.png dock-recents-light.png menu-recent-light.png"
 
 if ! errors=$("$dev" errors 2>&1); then echo "screenshots: the plugin logged:" >&2; echo "$errors" >&2; exit 1; fi
 echo "screenshots: ok"

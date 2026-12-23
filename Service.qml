@@ -327,8 +327,10 @@ Item {
     // enough for the shelf, the biggest tile, the bounce and the label.
     implicitHeight: Math.max(DockGeometry.windowHeight(root.size, root.view.magnify), panel.screen ? panel.screen.height : 0)
 
+    // The lengths, in px, derived from the tile size (DockGeometry.measures).
+    readonly property var gm: DockGeometry.measures(root.size)
     readonly property int shelfHeight: DockGeometry.shelfHeight(root.size)
-    readonly property int tileTop: panel.height - DockGeometry.EDGE - DockGeometry.PADOUT - root.size
+    readonly property int tileTop: panel.height - DockGeometry.tileRise(root.size) - root.size
     readonly property var slots: DockGeometry.restSlots(dockState.items, root.size, panel.width)
     // Where each tile is in `slots` (by key), for the delegates, which are in a fixed order of their own.
     readonly property var indexOf: DockGeometry.indexByKey(dockState.items)
@@ -362,16 +364,16 @@ Item {
     readonly property var restShelf: DockGeometry.restShelf(panel.slots, root.size, panel.width, panel.height)
 
     readonly property var lay: DockMagnify.layout(panel.slots, panel.placed ? panel.along : null, root.size, root.ratio,
-      DockGeometry.GAP, panel.engage)
+      panel.gm.gap, panel.engage)
     readonly property real rowStart: panel.dragActive && panel.previewSlots.length > 0 ? panel.previewSlots[0].a : panel.lay.start
     readonly property real rowEnd: panel.dragActive && panel.previewSlots.length > 0
       ? panel.previewSlots[panel.previewSlots.length - 1].a + panel.previewSlots[panel.previewSlots.length - 1].w : panel.lay.end
-    readonly property real shelfX: panel.rowStart - DockGeometry.SIDE
-    readonly property real shelfWidth: panel.rowEnd - panel.rowStart + DockGeometry.SIDE * 2
-    readonly property real shelfY: panel.height - DockGeometry.EDGE - panel.shelfHeight
-    readonly property int hovered: panel.over ? DockMagnify.tileAt(panel.lay, panel.slots, root.size, DockGeometry.GAP, panel.along) : -1
+    readonly property real shelfX: panel.rowStart - panel.gm.side
+    readonly property real shelfWidth: panel.rowEnd - panel.rowStart + panel.gm.side * 2
+    readonly property real shelfY: panel.height - panel.gm.edge - panel.shelfHeight
+    readonly property int hovered: panel.over ? DockMagnify.tileAt(panel.lay, panel.slots, root.size, panel.gm.gap, panel.along) : -1
     // How far above the screen edge the biggest tile reaches.
-    readonly property real topReach: DockGeometry.EDGE + DockGeometry.PADOUT + Math.max(root.size, root.view.magnify) + 4
+    readonly property real topReach: DockGeometry.tileRise(root.size) + Math.max(root.size, root.view.magnify) + 4
 
     // The part of the surface that takes the pointer: the shelf, and while the pointer is on it the room the magnified tiles rise into;
     // during a drag, all of the surface (the pointer goes where it likes, and a drop off the shelf is somewhere else).
@@ -379,7 +381,7 @@ Item {
       id: hit
       x: panel.dragActive ? 0 : panel.shelfX
       width: panel.dragActive ? panel.width : panel.shelfWidth
-      height: panel.dragActive ? panel.height : (panel.over ? panel.topReach : panel.shelfHeight + DockGeometry.EDGE)
+      height: panel.dragActive ? panel.height : (panel.over ? panel.topReach : panel.shelfHeight + panel.gm.edge)
       y: panel.height - hit.height
 
       MouseArea {
@@ -395,7 +397,7 @@ Item {
         }
 
         function tileAtPointer(mouse) {
-          return DockMagnify.tileAt(panel.lay, panel.slots, root.size, DockGeometry.GAP, mouse.x + hit.x)
+          return DockMagnify.tileAt(panel.lay, panel.slots, root.size, panel.gm.gap, mouse.x + hit.x)
         }
 
         onPositionChanged: function (mouse) {
@@ -444,7 +446,8 @@ Item {
 
     onVisibleChanged: if (!panel.visible) dragger.end()
 
-    // The shelf: tint, edge, top highlight, shadow. Hyprland blurs what is behind it (docs/SPEC.md "Blur").
+    // The shelf: glass fill, rim (brighter at the bottom), a soft band inside it, a faint shadow. Hyprland blurs what is behind it
+    // (docs/SPEC.md "Blur"); the real Dock's refraction at the rim cannot be done (docs/FIDELITY.md).
     Squircle {
       id: shelf
       x: panel.shelfX
@@ -453,16 +456,17 @@ Item {
       height: panel.shelfHeight
       radius: DockGeometry.shelfRadius(root.size)
       fillColor: root.paint(root.tk.tint)
-      edgeColor: root.paint(root.tk.edge)
-      edgeWidth: 1
-      highlightColor: root.paint(root.tk.highlight)
-      highlightHeight: 7
+      edgeWidth: DockStyle.GEOM.rim
+      edgeColor: root.paint(root.tk.rimTop)
+      edgeColorBottom: root.paint(root.tk.rimBottom)
+      bandWidth: Math.max(2, DockStyle.GEOM.band * root.size)
+      bandColor: root.paint(root.tk.band)
       layer.enabled: true
       layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: root.paint(root.tk.shadow)
-        shadowBlur: 0.7
-        shadowVerticalOffset: 6
+        shadowBlur: DockStyle.GEOM.shadowBlur
+        shadowVerticalOffset: DockStyle.GEOM.shadowOffset * root.size
         blurMax: 32
       }
       Behavior on x { enabled: panel.dragPhase !== ""; NumberAnimation { duration: DockStyle.DRAG.slideMs; easing.type: Easing.OutCubic } }
@@ -497,7 +501,9 @@ Item {
       text: item ? item.label : ""
       boundsWidth: panel.width
       pointX: panel.hovered >= 0 ? panel.lay.centers[panel.hovered] : 0
-      pointY: panel.tileTop + root.size - root.size * (panel.hovered >= 0 ? panel.lay.scales[panel.hovered] : 1) - 6
+      // The caret's tip: the chip's gap above the shelf's top, or above the magnified tile's top when that is higher.
+      pointY: Math.min(panel.shelfY, panel.tileTop + root.size - root.size * (panel.hovered >= 0 ? panel.lay.scales[panel.hovered] : 1)) - DockStyle.GEOM.chipGap * root.size
+      size: root.size
       chipColor: root.paint(root.tk.chip)
       chipEdge: root.paint(root.tk.chipEdge)
       textColor: root.paint(root.tk.chipText)

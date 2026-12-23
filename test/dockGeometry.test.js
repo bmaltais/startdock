@@ -1,25 +1,52 @@
+require("./qmlimport.js");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const G = require("../DockGeometry.js");
 const Bounce = require("../DockBounce.js");
 const S = require("../DockStyle.js");
 
-test("the shelf is the tile plus its padding, with a quarter-height radius", () => {
-  assert.equal(G.shelfHeight(64), 64 + G.PADIN + G.PADOUT);
-  assert.equal(G.shelfRadius(64), G.shelfHeight(64) / 4);
+const SIZES = [16, 32, 46, 64, 92, 128];
+
+test("every length is a ratio of the tile size: shelf 1.70 T, padding and gap about 0.34 T, radius 0.55 T, edge 0.10 T", () => {
+  for (const T of SIZES) {
+    const m = G.measures(T);
+    const tol = Math.max(1, T * 0.012);
+    assert.ok(Math.abs(G.shelfHeight(T) - 1.7 * T) <= tol, "shelf " + T);
+    assert.ok(Math.abs(m.gap - 0.34 * T) <= 0.5 && Math.abs(m.side - 0.34 * T) <= 0.5, "gap and side " + T);
+    assert.ok(Math.abs(m.edge - 0.1 * T) <= 0.5, "edge " + T);
+    assert.ok(Math.abs(G.shelfRadius(T) - 0.55 * T) < 1e-9, "radius " + T);
+    assert.ok(Math.abs(m.sepLength - 1.3 * T) <= 0.5, "separator " + T);
+    assert.equal(m.dot, 4, "the dot is 4 px at every size");
+    assert.equal(G.tileRise(T), m.edge + m.padBottom);
+  }
 });
 
-test("restSlots centres the row, GAP apart, and gives a separator SEP", () => {
-  const slots = G.restSlots([{ kind: "app" }, { kind: "sep" }, { kind: "app" }], 64, 1000);
-  assert.equal(slots[1].w, G.SEP);
-  assert.equal(slots[1].a - (slots[0].a + slots[0].w), G.GAP);
-  const total = slots[2].a + slots[2].w - slots[0].a;
-  assert.ok(Math.abs(slots[0].a - (1000 - total) / 2) < 1e-9);
+test("the dot is centred 0.14 T above the shelf's bottom, inside the shelf, below the tile", () => {
+  for (const T of SIZES) {
+    const m = G.measures(T);
+    const centre = G.dotTop(T) + m.dot / 2;
+    assert.ok(Math.abs(G.shelfHeight(T) - centre - 0.14 * T) < 1e-9);
+    assert.ok(G.dotTop(T) >= m.padTop + T, "under the tile " + T);
+    assert.ok(G.dotTop(T) + m.dot <= G.shelfHeight(T), "inside the shelf " + T);
+  }
+});
+
+test("restSlots centres the row on whole pixels, a gap apart, and gives a separator its slot", () => {
+  for (const T of SIZES) {
+    const m = G.measures(T);
+    const slots = G.restSlots([{ kind: "app" }, { kind: "sep" }, { kind: "app" }], T, 1001);
+    assert.equal(slots[1].w, m.sep);
+    assert.equal(slots[1].a - (slots[0].a + slots[0].w), m.gap);
+    assert.equal(slots[2].a - (slots[1].a + slots[1].w), m.gap);
+    assert.equal(slots[0].a, Math.round(slots[0].a));
+    // the line is 0.52 T from the tile's edge, as measured
+    assert.ok(Math.abs(m.gap + m.sep / 2 - 0.52 * T) <= 1, "tile to line " + T);
+  }
 });
 
 test("the surface is tall enough for the biggest tile, the bounce and the label", () => {
   const h = G.windowHeight(64, 96);
-  assert.ok(h >= G.EDGE + G.shelfHeight(64) + 32 + 64 * 0.45 + G.LABEL_ROOM);
+  assert.ok(h >= G.measures(64).edge + G.shelfHeight(64) + 32 + 64 * 0.45 + 64 * G.LABEL_ROOM);
   assert.equal(G.windowHeight(64, 0), G.windowHeight(64, 64));
 });
 
@@ -59,12 +86,17 @@ test("the bounce keeps going until the window arrives, after at least two jumps,
   assert.equal(Bounce.HEIGHT_FRACTION, 0.45);
 });
 
-test("the dark and light tokens have the same names and the spec's tint and edge", () => {
+test("the dark and light tokens have the same names, and the shelf is a thin white fill in both", () => {
   assert.deepEqual(Object.keys(S.DARK).sort(), Object.keys(S.LIGHT).sort());
-  assert.deepEqual(S.DARK.tint, [34, 36, 46, 0.42]);
-  assert.deepEqual(S.LIGHT.tint, [255, 255, 255, 0.74]);
-  assert.equal(S.DARK.edge[3], 0.2);
-  assert.equal(S.LIGHT.edge[3], 0.88);
+  for (const set of [S.DARK, S.LIGHT]) {
+    assert.deepEqual(set.tint.slice(0, 3), [255, 255, 255]);
+    assert.ok(set.tint[3] >= 0.1 && set.tint[3] <= 0.18, "fill 10 to 18% white");
+    assert.ok(set.rimBottom[3] > set.rimTop[3], "the rim is brighter at the bottom");
+    assert.ok(set.shadow[3] <= 0.15, "a faint shadow");
+    assert.ok(set.tint[3] > S.BLUR_IGNORE_ALPHA, "the fill is blurred behind");
+  }
+  assert.equal(S.GEOM.dot, 4);
+  assert.ok(S.DARK.dot[0] > 200 && S.LIGHT.dot[0] < 20, "light grey dot in the dark look, near black in the light");
 });
 
 test("lookFor follows the setting, else the theme's background", () => {
@@ -88,8 +120,9 @@ test("indexByKey, centresByKey and restShelf describe the row at rest", () => {
   const centres = G.centresByKey(items, 64, 1000);
   assert.equal(centres.a, slots[0].a + 32);
   const shelf = G.restShelf(slots, 64, 1000, 800);
-  assert.equal(shelf.x, slots[0].a - G.SIDE);
-  assert.equal(shelf.y, 800 - G.EDGE - G.shelfHeight(64));
-  assert.equal(shelf.width, slots[2].a + 64 - slots[0].a + G.SIDE * 2);
-  assert.equal(G.restShelf([], 64, 1000, 800).width, G.SIDE * 2);
+  const m = G.measures(64);
+  assert.equal(shelf.x, slots[0].a - m.side);
+  assert.equal(shelf.y, 800 - m.edge - G.shelfHeight(64));
+  assert.equal(shelf.width, slots[2].a + 64 - slots[0].a + m.side * 2);
+  assert.equal(G.restShelf([], 64, 1000, 800).width, m.side * 2);
 });

@@ -4,6 +4,8 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Effects
 import "DockBounce.js" as DockBounce
+import "DockPlate.js" as DockPlate
+import "DockStyle.js" as DockStyle
 
 Item {
   id: tile
@@ -19,6 +21,16 @@ Item {
   property color letterBottom: "transparent"
   property color letterText: "white"
   property color shadowColor: "transparent"
+  property color plateTop: "transparent"
+  property color plateBottom: "transparent"
+  property color plateEdge: "transparent"
+
+  // How the icon is drawn (DockPlate.js): an icon that fills its tile with a squircle of its own is drawn as it is (scaled up to fill
+  // when it has a margin); any other sits on a plate, smaller. Known once the icon has been read into the probe canvas; until then (or
+  // when that fails) it is drawn as it is.
+  property var shape: null
+  readonly property bool plated: tile.shape !== null && tile.shape.plate
+  readonly property real inner: tile.plated ? tile.size * (1 - 2 * DockStyle.GEOM.plateInset) : tile.size * (tile.shape ? tile.shape.fit : 1)
 
   // The launch bounce ended one jump; the owner decides whether `bouncing` stays on.
   signal jumped()
@@ -44,10 +56,26 @@ Item {
       shadowScale: 1
     }
 
-    Image {
+    Squircle {
       anchors.fill: parent
+      visible: tile.plated
+      radius: tile.size * DockStyle.GEOM.iconRadius
+      gradient: true
+      gradientTop: tile.plateTop
+      gradientBottom: tile.plateBottom
+      edgeWidth: DockStyle.GEOM.rim
+      edgeColor: tile.plateEdge
+    }
+
+    Image {
+      id: icon
       visible: tile.iconSource !== ""
       source: tile.iconSource
+      width: tile.inner
+      height: tile.inner
+      // Plated: centred. Conforming: its opaque box centred in the tile (the margin is cut off by the tile's size).
+      x: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cx * tile.inner
+      y: tile.plated || !tile.shape ? (tile.size - tile.inner) / 2 : tile.size / 2 - tile.shape.cy * tile.inner
       sourceSize.width: tile.maxSize * 2
       sourceSize.height: tile.maxSize * 2
       fillMode: Image.PreserveAspectFit
@@ -72,6 +100,29 @@ Item {
         font.pixelSize: tile.size * 0.5
         font.weight: Font.DemiBold
       }
+    }
+  }
+
+  // The probe: the icon drawn small, its alpha channel read once for DockPlate.analyse.
+  Canvas {
+    id: probe
+    width: DockStyle.PLATE.probe
+    height: DockStyle.PLATE.probe
+    opacity: 0
+    visible: tile.iconSource !== "" && tile.shape === null
+    onVisibleChanged: if (visible) loadImage(tile.iconSource)
+    Component.onCompleted: if (tile.iconSource !== "") loadImage(tile.iconSource)
+    onImageLoaded: requestPaint()
+    onPaint: {
+      var n = DockStyle.PLATE.probe
+      if (!isImageLoaded(tile.iconSource)) return
+      var ctx = getContext("2d")
+      ctx.clearRect(0, 0, n, n)
+      ctx.drawImage(tile.iconSource, 0, 0, n, n)
+      var data = ctx.getImageData(0, 0, n, n).data
+      var alpha = []
+      for (let i = 0; i < n * n; i++) alpha.push(data[i * 4 + 3])
+      tile.shape = DockPlate.analyse(alpha, n)
     }
   }
 

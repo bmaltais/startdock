@@ -1,17 +1,62 @@
 // The look of the shelf (docs/SPEC.md "Look"). No Quickshell or QML imports, so the same file loads as a JS import inside the shell and
-// via `require` under Node. Colours are [r, g, b, a] with r, g, b in 0..255 and a in 0..1; the QML turns one into a colour. They are the
-// tokens of the tmkos dock (docs/FIDELITY.md), the one place a colour is written: nothing else in the plugin has a colour literal.
+// via `require` under Node. Colours are [r, g, b, a] with r, g, b in 0..255 and a in 0..1; the QML turns one into a colour. They are
+// measured from the real macOS 26 Dock (docs/FIDELITY.md), the one place a colour is written: nothing else in the plugin has a colour literal.
 
+// The geometry, as ratios of the tile size T (DockGeometry.js turns them into pixels), except `dot` (a size in px, constant in the real Dock).
+// Measured from the real macOS 26 Dock (docs/FIDELITY.md, "Measured against the reference").
+var GEOM = {
+  padTop: 0.33,       // the shelf's rim to the tile's top
+  padBottom: 0.37,    // the tile's bottom to the shelf's rim (the running dot lives here)
+  padSide: 0.34,      // the shelf's rim to the first and the last tile
+  gap: 0.34,          // between tiles
+  edge: 0.10,         // the shelf's bottom to the screen's bottom
+  radius: 0.55,       // the shelf's corner radius
+  cornerN: 3,         // the corner's superellipse exponent (the curve is continuous, not a circle's arc)
+  cornerReach: 1.4,   // the corner's superellipse square, in radii
+  sepSlot: 0.36,      // the separator's slot between two gaps (tile to line is 0.52 T)
+  sepLength: 1.30,
+  sepWidth: 1,        // px
+  dot: 4,             // px
+  dotCentre: 0.14,    // the dot's centre above the shelf's bottom
+  iconRadius: 0.225,  // the icon's corner radius (a plate's too)
+  plateInset: 0.15,   // a plated icon's margin inside the plate
+  rim: 1,             // px
+  band: 0.07,         // the soft light band inside the rim, as a ratio of T
+  shadowBlur: 0.45,   // MultiEffect, 0..1
+  shadowOffset: 0.03, // of T, down
+  // The hover label (the 9to5Mac beta capture: docs/FIDELITY.md)
+  chipHeight: 0.50,
+  chipRadius: 0.20,
+  chipPadX: 0.26,
+  chipFont: 0.27,
+  chipFontMin: 11,
+  caretWidth: 0.26,
+  caretHeight: 0.12,
+  chipGap: 0.16,      // the caret's tip above the shelf's top (or the magnified tile's top, when that is higher)
+};
+
+// Which icons sit on a plate (DockPlate.js). The icon is drawn into a `probe` x `probe` canvas; a cell is opaque from `level` (0..255) of alpha.
+// It conforms when its opaque box is square (to `squareTolerance`), has clear corners, spans at least `minSpan` of the tile and has at least `minIou` of
+// a rounded square's shape; a conforming icon is scaled up to fill the tile, at most `maxFit` times.
+var PLATE = { probe: 32, level: 128, squareTolerance: 0.06, minSpan: 0.7, minIou: 0.92, maxFit: 1.35 };
+
+// The shelf is glass: a thin white fill over Hyprland's blur, a rim, a faint shadow. `tint` is the fill; `rimTop` and `rimBottom` the
+// rim's ends (the bottom is brighter); `band` a soft light just inside the rim. The macOS 26 Dock is light-tinted glass in the dark look too.
 var DARK = {
-  tint: [34, 36, 46, 0.42],
-  edge: [255, 255, 255, 0.2],
-  highlight: [255, 255, 255, 0.22],
-  shadow: [0, 0, 0, 0.45],
-  dot: [255, 255, 255, 0.85],
-  line: [255, 255, 255, 0.28],
-  chip: [38, 38, 44, 0.88],
+  tint: [255, 255, 255, 0.15],
+  rimTop: [255, 255, 255, 0.22],
+  rimBottom: [255, 255, 255, 0.38],
+  band: [255, 255, 255, 0.10],
+  shadow: [0, 0, 0, 0.12],
+  iconShadow: [0, 0, 0, 0.3],
+  dot: [218, 218, 218, 1],
+  line: [255, 255, 255, 0.30],
+  chip: [62, 64, 70, 0.62],
   chipText: [255, 255, 255, 1],
-  chipEdge: [255, 255, 255, 0.18],
+  chipEdge: [255, 255, 255, 0.28],
+  plateTop: [141, 141, 141, 1],
+  plateBottom: [128, 128, 128, 1],
+  plateEdge: [255, 255, 255, 0.25],
   letterTop: [141, 147, 166, 1],
   letterBottom: [86, 91, 108, 1],
   menuTint: [40, 40, 46, 0.72],
@@ -22,20 +67,25 @@ var DARK = {
   menuSep: [255, 255, 255, 0.14],
   menuShadow: [0, 0, 0, 0.5],
   menuOnAccent: [255, 255, 255, 1],
-  hint: [38, 38, 44, 0.9],
+  hint: [62, 64, 70, 0.62],
   hintText: [255, 255, 255, 1],
 };
 
 var LIGHT = {
-  tint: [255, 255, 255, 0.74],
-  edge: [255, 255, 255, 0.88],
-  highlight: [255, 255, 255, 0.96],
-  shadow: [0, 0, 0, 0.16],
-  dot: [40, 40, 46, 0.8],
-  line: [0, 0, 0, 0.22],
-  chip: [38, 38, 44, 0.88],
-  chipText: [255, 255, 255, 1],
-  chipEdge: [255, 255, 255, 0.18],
+  tint: [255, 255, 255, 0.13],
+  rimTop: [255, 255, 255, 0.22],
+  rimBottom: [255, 255, 255, 0.38],
+  band: [255, 255, 255, 0.10],
+  shadow: [0, 0, 0, 0.10],
+  iconShadow: [0, 0, 0, 0.18],
+  dot: [8, 8, 8, 1],
+  line: [0, 0, 0, 0.45],
+  chip: [255, 255, 255, 0.66],
+  chipText: [28, 32, 31, 1],
+  chipEdge: [255, 255, 255, 0.8],
+  plateTop: [141, 141, 141, 1],
+  plateBottom: [128, 128, 128, 1],
+  plateEdge: [255, 255, 255, 0.25],
   letterTop: [141, 147, 166, 1],
   letterBottom: [86, 91, 108, 1],
   menuTint: [255, 255, 255, 0.7],
@@ -46,8 +96,8 @@ var LIGHT = {
   menuSep: [0, 0, 0, 0.12],
   menuShadow: [0, 0, 0, 0.3],
   menuOnAccent: [255, 255, 255, 1],
-  hint: [38, 38, 44, 0.9],
-  hintText: [255, 255, 255, 1],
+  hint: [255, 255, 255, 0.66],
+  hintText: [28, 32, 31, 1],
 };
 
 // The menu's measures, in px (docs/FIDELITY.md "Menu"): every number of its look is here so it can be tuned in one place. The menu is a
@@ -95,15 +145,15 @@ function tokens(look) {
   return look === "light" ? LIGHT : DARK;
 }
 
-// Hyprland's blur of what is behind the shelf, for the layer surface (docs/SPEC.md "Blur"). The tint's alpha is 0.42 at the least,
-// so pixels under 0.35 (the shadow's tail, the antialiased corners) are left sharp and the shelf's shape follows its alpha.
+// Hyprland's blur of what is behind the shelf, for the layer surface (docs/SPEC.md "Blur"). The fill's alpha is 0.13 at the least and the
+// shadow's at most 0.12 (fading), so pixels under 0.06 (the shadow's tail, the antialiased corners) are left sharp and the blur follows the shelf.
 var NAMESPACE = "omarchy-startdock";
 var GLASS_RULE_NAME = "startdock-glass";
 var MENU_GLASS_RULE_NAME = "startdock-menu-glass";
-var BLUR_IGNORE_ALPHA = 0.35;
+var BLUR_IGNORE_ALPHA = 0.06;
 
 // The argv that adds the layer rules: one for the shelf's surface and one, with its own name and namespace, for the menu's. Named, so
-// running it again replaces them; a `hyprctl reload` drops them, so it is run again then. (The menu's tint is at least 0.72 opaque.)
+// running it again replaces them; a `hyprctl reload` drops them, so it is run again then. (The menu's tint is at least 0.7 opaque.)
 function glassRule() {
   function rule(name, namespace) {
     return "hl.layer_rule({ name = \"" + name + "\", match = { namespace = \"^" + namespace + "$\" }, blur = true, ignore_alpha = "
@@ -114,7 +164,7 @@ function glassRule() {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
+    GEOM: GEOM, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
     NAMESPACE: NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
   };
 }
