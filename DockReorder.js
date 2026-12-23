@@ -70,11 +70,11 @@ function plan(items, slots, key, x) {
   return { section: section, index: index };
 }
 
-// The tiles in a section other than the dragged one, as { section: [tile] }.
+// The tiles of each section but the dragged one, as { section: [tile] } (the Apps and Trash tiles stay where they are, in their own sections).
 function sectionsWithout(items, key) {
-  var groups = { pinned: [], running: [], recent: [] };
+  var groups = { apps: [], pinned: [], running: [], recent: [], trash: [] };
   for (var i = 0; i < items.length; i++) {
-    if (items[i].kind === "app" && items[i].key !== key) groups[items[i].section].push(items[i]);
+    if (items[i].kind !== "sep" && items[i].key !== key) groups[items[i].section].push(items[i]);
   }
   return groups;
 }

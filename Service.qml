@@ -15,6 +15,7 @@ import "DockBounce.js" as DockBounce
 import "DockStyle.js" as DockStyle
 import "DockHyprland.js" as DockHyprland
 import "DockMenu.js" as DockMenu
+import "DockSystem.js" as DockSystem
 import "DockRecents.js" as DockRecents
 import "DockReport.js" as DockReport
 import "DockAutohide.js" as DockAutohide
@@ -56,11 +57,21 @@ Item {
 
   readonly property var recents: store.recents
 
+  // ---- the trash: whether it is full, and emptying it (DockTrash.qml)
+  DockTrash {
+    id: trash
+    active: root.view.trash
+  }
+
+  // The pointer reached a dock: look at the trash again.
+  function refreshTrash() { trash.check() }
+
   // ---- the tiles: pins and running apps, from DockModel (DockState.qml)
   DockState {
     id: dockState
     view: root.view
     recents: root.recents
+    trashFull: trash.full
     onRecentsNoted: function (list) { store.saveRecents(list) }
     onTilesChanged: menu.checkTiles()
   }
@@ -170,6 +181,11 @@ Item {
   }
 
   function activate(item) {
+    if (item.kind === "system") {
+      const system = DockSystem.clickArgv(item)
+      if (system) Quickshell.execDetached(system)
+      return
+    }
     var action = DockModel.clickAction(item)
     if (action.type === "focus") {
       const focus = DockHyprland.focusWindow(action.address)
@@ -193,6 +209,8 @@ Item {
     else if (action.type === "quit") argv = DockHyprland.quitWindows(action.addresses)
     else if (action.type === "open") root.launch(item)
     else if (action.type === "keep") root.keep(item)
+    else if (action.type === "openTrash") argv = DockSystem.actionArgv(action, true)
+    else if (action.type === "emptyTrash") trash.empty()
     if (argv) Quickshell.execDetached(argv)
   }
 

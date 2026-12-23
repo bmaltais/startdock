@@ -64,3 +64,16 @@ test("without a StartDock entry it refuses", () => {
     assert.match(r.err, /enable it first/);
   } finally { fs.rmSync(dir, { recursive: true }); }
 });
+
+test("apps and trash are settings: true or false, shown with their defaults", () => {
+  const { dir, file } = scratch({ id: ID });
+  try {
+    assert.match(run(file).out, /^apps\s+true\s+\(default\)$/m);
+    assert.match(run(file).out, /^trash\s+true\s+\(default\)$/m);
+    assert.equal(run(file, "trash", "off", "apps=false").code, 0);
+    assert.deepEqual(mine(file), { id: ID, trash: false, apps: false });
+    assert.equal(run(file, "trash", "maybe").code, 1);
+    run(file, "reset", "trash");
+    assert.deepEqual(mine(file), { id: ID, apps: false });
+  } finally { fs.rmSync(dir, { recursive: true }); }
+});

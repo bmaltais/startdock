@@ -1,0 +1,52 @@
+// The Apps tile and the Trash tile (docs/SPEC.md "Apps and Trash"): what they run and how the Trash is read. No Quickshell or QML imports, so the
+// same file loads as a JS import inside the shell and via `require` under Node.
+//
+// Every command is an argv list, never a shell string. Apps opens Omarchy's menu (the one SUPER + SPACE opens), where typing searches every
+// installed app. Omarchy's grid of apps (`omarchy-shell omarchy.dock apps`, and the menu's own `apps` route, which runs the same command) is the
+// built-in `omarchy.dock` plugin's: StartDock replaces that plugin and, with it off, the command finds no target and does nothing. The Trash is
+// the XDG one (`$XDG_DATA_HOME/Trash/files`, else `~/.local/share/Trash/files`): the tile is full when that folder holds anything, dotfiles
+// included. It is opened and emptied with `gio`, which finds the same folder from the same environment.
+
+// The argv of a click on the Apps tile.
+var APPS_ARGV = ["omarchy-menu", "toggle", "root"];
+var OPEN_TRASH_ARGV = ["gio", "open", "trash:///"];
+var EMPTY_TRASH_ARGV = ["gio", "trash", "--empty"];
+
+// The folder the trashed files are in: under `xdgDataHome` when that is an absolute path (the XDG rule), else under `home`.
+function trashFilesDir(xdgDataHome, home) {
+  var base = typeof xdgDataHome === "string" && xdgDataHome.charAt(0) === "/" ? xdgDataHome.replace(/\/+$/, "") : home + "/.local/share";
+  return base + "/Trash/files";
+}
+
+// The argv that prints the first thing in `dir` and stops: nothing printed means empty (or no folder at all).
+function trashProbeArgv(dir) {
+  return ["find", dir, "-mindepth", "1", "-maxdepth", "1", "-print", "-quit"];
+}
+
+// Whether the probe's output says the trash has something in it.
+function trashIsFull(output) {
+  return typeof output === "string" && output.trim().length > 0;
+}
+
+// The argv of a click on a system tile, null when it has none.
+function clickArgv(item) {
+  if (!item || item.kind !== "system") return null;
+  if (item.system === "apps") return APPS_ARGV.slice();
+  if (item.system === "trash") return OPEN_TRASH_ARGV.slice();
+  return null;
+}
+
+// The argv of a menu action of the Trash (DockMenu.js), null for any other. Emptying is refused when the trash is not full as far as is known.
+function actionArgv(action, trashFull) {
+  if (!action) return null;
+  if (action.type === "openTrash") return OPEN_TRASH_ARGV.slice();
+  if (action.type === "emptyTrash") return trashFull ? EMPTY_TRASH_ARGV.slice() : null;
+  return null;
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    APPS_ARGV: APPS_ARGV, OPEN_TRASH_ARGV: OPEN_TRASH_ARGV, EMPTY_TRASH_ARGV: EMPTY_TRASH_ARGV, trashFilesDir: trashFilesDir,
+    trashProbeArgv: trashProbeArgv, trashIsFull: trashIsFull, clickArgv: clickArgv, actionArgv: actionArgv,
+  };
+}

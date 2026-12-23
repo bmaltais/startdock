@@ -5,7 +5,7 @@ const C = require("../DockConfig.js");
 
 test("an entry that is missing or garbage gives the defaults", () => {
   for (const entry of [null, undefined, "x", 3, [], {}]) {
-    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, colorScheme: "theme", displays: "follow", position: "bottom", autohide: false, pins: null });
+    assert.deepEqual(C.effectiveView(entry), { size: 36, magnify: 54, bounce: true, indicators: true, recents: true, apps: true, trash: true, colorScheme: "theme", displays: "follow", position: "bottom", autohide: false, pins: null });
   }
 });
 
@@ -97,4 +97,10 @@ test("position is bottom, left or right, bottom by default; top is not a macOS p
   assert.equal(C.effectiveView({}).position, "bottom");
   for (const ok of ["bottom", "left", "right"]) assert.equal(C.effectiveView({ position: ok }).position, ok);
   for (const bad of ["top", "LEFT", "centre", "", 1, true, null, [], {}]) assert.equal(C.effectiveView({ position: bad }).position, "bottom");
+});
+
+test("apps and trash are booleans that default to on", () => {
+  assert.deepEqual([C.effectiveView({}).apps, C.effectiveView({}).trash], [true, true]);
+  assert.deepEqual([C.effectiveView({ apps: false, trash: false }).apps, C.effectiveView({ apps: false, trash: false }).trash], [false, false]);
+  assert.deepEqual([C.effectiveView({ apps: "no", trash: 0 }).apps, C.effectiveView({ apps: "no", trash: 0 }).trash], [true, true]);
 });

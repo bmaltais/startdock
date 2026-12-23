@@ -135,3 +135,39 @@ test("a tile is pinnable only when its app id is one a pin can hold", () => {
   const items = M.buildItems([win("a", "web", 1), win("b", "odd", 2)], [], (w) => (w.class === "odd" ? odd : apps[w.class] || null), byId, shown);
   assert.deepEqual(items.map((i) => i.pinnable), [true, false]);
 });
+
+test("the Apps tile is first and has no separator after it; the Trash is last, behind a separator", () => {
+  const items = M.buildItems([win("a", "foot", 2)], ["term"], resolve, byId, shown, { apps: true, trash: { full: false } });
+  assert.deepEqual(items.map((i) => i.key), ["system:apps", "app:term", "sep:running", "app:foot", "sep:trash", "system:trash"]);
+  assert.deepEqual([items[0].kind, items[0].system, items[0].label], ["system", "apps", "Apps"]);
+  assert.deepEqual([items[5].kind, items[5].system, items[5].label, items[5].full], ["system", "trash", "Trash", false]);
+  assert.equal(M.buildItems([], ["term"], resolve, byId, shown, { apps: true }).map((i) => i.key).join(), "system:apps,app:term");
+});
+
+test("the Trash goes after the recents behind its own separator, and the line is drawn only where both sides have a tile", () => {
+  const withRecent = M.buildItems([], ["term"], resolve, byId, shown, { recents: ["files"], trash: { full: true } });
+  assert.deepEqual(withRecent.map((i) => i.key), ["app:term", "sep:recent", "app:files", "sep:trash", "system:trash"]);
+  assert.equal(withRecent[4].full, true);
+  // the Trash alone: nothing to part it from; the Apps tile and the Trash alone: one line between
+  assert.deepEqual(M.buildItems([], [], resolve, byId, shown, { trash: { full: false } }).map((i) => i.key), ["system:trash"]);
+  assert.deepEqual(M.buildItems([], [], resolve, byId, shown, { apps: true, trash: { full: false } }).map((i) => i.key), ["system:apps", "sep:trash", "system:trash"]);
+  assert.deepEqual(M.buildItems([], ["term"], resolve, byId, shown, {}).map((i) => i.key), ["app:term"]);
+});
+
+test("the system tiles are no apps: no windows, never running, pinned or pinnable", () => {
+  const items = M.buildItems([], [], resolve, byId, shown, { apps: true, trash: { full: true } });
+  for (const t of items.filter((i) => i.kind === "system")) {
+    assert.deepEqual([t.running, t.pinned, t.pinnable, t.windows.length, t.appId], [false, false, false, 0, null]);
+  }
+});
+
+test("refresh draws the Apps and Trash tiles from its input, and a change of the trash is a change", () => {
+  const input = { toplevels: [], now: 0, pins: ["term"], lookup: (c) => apps[c] || null, apps: Object.values(apps), byId, shown, appsOn: true, trash: { full: false } };
+  const first = M.refresh(M.newState(), input);
+  assert.deepEqual(first.items.map((i) => i.key), ["system:apps", "app:term", "sep:trash", "system:trash"]);
+  assert.equal(M.refresh(first.state, input).changed, false);
+  assert.equal(M.refresh(first.state, { ...input, trash: { full: true } }).changed, true);
+  const off = M.refresh(first.state, { ...input, appsOn: false, trash: null });
+  assert.deepEqual(off.items.map((i) => i.key), ["app:term"]);
+  assert.deepEqual(M.refresh(M.newState(), { ...input, appsOn: undefined, trash: undefined }).items.map((i) => i.key), ["app:term"]);
+});

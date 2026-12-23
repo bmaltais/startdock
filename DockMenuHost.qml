@@ -34,7 +34,9 @@ Item {
   // Opened from the dock `panel` (its screen, position and row) on the tile at `index`, tiles of `size` px.
   function openFor(panel, index, size) {
     const item = host.tiles.items[index]
-    if (!item || item.kind !== "app") return
+    if (!item || item.kind === "sep") return
+    const rows = DockMenu.rows(item, host.tiles.isHidden)
+    if (rows.length === 0) return
     host.openedOn = panel.screen
     host.tile = item
     host.windowSet = DockMenu.windowSet(item)
@@ -42,7 +44,7 @@ Item {
     const side = size * (panel.lay.scales[index] ?? 1)
     const box = DockPosition.rectToScreen(panel.position, panel.width, panel.height,
       { x: panel.lay.centers[index] - side / 2, y: panel.tileTop + size - side, width: side, height: side })
-    view.open(DockMenu.rows(item, host.tiles.isHidden), panel.position, box)
+    view.open(rows, panel.position, box)
   }
 
   // The tiles changed: close when this tile's windows are not the ones the menu was opened for (or the tile has gone).

@@ -85,6 +85,7 @@ Item {
   property real along: 0
   property bool placed: false
   property bool over: false
+  onOverChanged: if (panel.over) panel.dock.refreshTrash()
   property real engage: panel.over ? 1 : 0
   Behavior on engage { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 

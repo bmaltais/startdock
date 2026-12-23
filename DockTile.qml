@@ -1,5 +1,5 @@
-// One tile of the dock: an app's icon (or a letter on a squircle when there is none), drawn at its rest size and scaled by the
-// magnification about its bottom edge, so it rises above the shelf. The launch bounce is a hop of the icon inside the tile. The tile lives in the
+// One tile of the dock: an app's icon (or a letter on a squircle when there is none), or the drawn face of the Apps and Trash tiles (DockGlyph.qml),
+// drawn at its rest size and scaled by the magnification about its bottom edge, so it rises above the shelf. The launch bounce is a hop of the icon inside the tile. The tile lives in the
 // dock's frame (DockPosition.js), which a side dock turns onto the screen: "bottom" and "up" are toward and away from the screen's edge there. The
 // picture itself is stood upright again (`art`), so the icon and its shadow are the right way up on every side.
 pragma ComponentBehavior: Bound
@@ -15,6 +15,9 @@ Item {
 
   property string iconSource: ""
   property string letter: ""
+  // "apps" or "trash" for the tiles that are not apps (DockGlyph.qml draws them), and whether the trash is full.
+  property string system: ""
+  property bool full: false
   // Where the dock stands (DockPosition.js): the frame the tile is in is turned for left and right, the picture is turned back.
   property string position: "bottom"
   property int size: 64
@@ -57,13 +60,21 @@ Item {
       id: art
       anchors.fill: parent
       matrix: DockPosition.uprightMatrix(tile.position, tile.size / 2, tile.size / 2)
-      layer.enabled: tile.iconSource !== ""
+      layer.enabled: tile.iconSource !== "" || tile.system !== ""
       layer.effect: MultiEffect {
         shadowEnabled: true
         shadowColor: tile.shadowColor
         shadowBlur: 0.3
         shadowVerticalOffset: 2
         shadowScale: 1
+      }
+
+      DockGlyph {
+        anchors.fill: parent
+        visible: tile.system !== ""
+        kind: tile.system
+        size: tile.size
+        full: tile.full
       }
 
       Squircle {
@@ -96,7 +107,7 @@ Item {
 
       Squircle {
         anchors.fill: parent
-        visible: tile.iconSource === ""
+        visible: tile.iconSource === "" && tile.system === ""
         radius: tile.size * 0.225
         gradient: true
         gradientTop: tile.letterTop

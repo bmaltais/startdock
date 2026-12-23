@@ -1,13 +1,14 @@
 // The right-click menu of a tile (docs/SPEC.md "Menu"). No Quickshell or QML imports. It builds the rows from a tile, moves the
 // keyboard selection and places the panel; the QML draws it and runs the action a row names. An action is data, never a command line:
 //   { type: "focus", address }  { type: "hide", addresses }  { type: "show", addresses }  { type: "quit", addresses }
-//   { type: "open" }  { type: "keep" } (pin an app, or unpin the pinned one)
+//   { type: "open" }  { type: "keep" } (pin an app, or unpin the pinned one)  { type: "openTrash" }  { type: "emptyTrash" }
 //
 // The shape is the real Dock's: for a running app its name (bold, not a choice), its windows, then Options (Keep in Dock), then Hide
 // and Quit; for an app that is not running, Options and Open. What is left out, and why, is in docs/FIDELITY.md.
 //
-// A row: { kind: "header" | "window" | "item" | "submenu" | "sep", label, enabled, checked, marker, action, children }. `marker` is
-// "check" (the window in front) or "diamond" (a window that is hidden), as the real Dock marks them.
+// A row: { kind: "header" | "window" | "item" | "submenu" | "sep", label, enabled, checked, marker, action, confirm, children }. `marker` is
+// "check" (the window in front) or "diamond" (a window that is hidden), as the real Dock marks them. A row with `confirm: { label }` asks
+// twice (`pick`): the first choice turns it into the confirm row, the second runs it.
 
 .import "DockPosition.js" as DockPosition
 
@@ -22,8 +23,17 @@ function addresses(windows) {
   return windows.map(function (w) { return w.id; });
 }
 
-// The rows for tile `item`. `isHidden(window)` says whether a window is minimised or on a workspace nobody sees.
+// The Trash's rows: Open, and Empty Trash, which is dimmed while the trash is empty and asks again before it runs.
+function trashRows(item) {
+  return [
+    { kind: "item", label: "Open", enabled: true, action: { type: "openTrash" } },
+    { kind: "item", label: "Empty Trash", enabled: !!item.full, confirm: { label: "Confirm Empty" }, action: { type: "emptyTrash" } },
+  ];
+}
+
+// The rows for tile `item`. `isHidden(window)` says whether a window is minimised or on a workspace nobody sees. The Apps tile has none.
 function rows(item, isHidden) {
+  if (item.kind === "system") return item.system === "trash" ? trashRows(item) : [];
   var list = [];
   var windows = (item.windows || []).slice().sort(function (a, b) { return a.openedAt - b.openedAt; });
   var running = windows.length > 0;
@@ -71,7 +81,8 @@ function windowSet(item) {
 // tile still has (Hyprland can give an address again to a window that opens later). null when nothing is left to act on.
 function liveAction(action, item) {
   if (!action || !item) return null;
-  if (action.type === "open" || action.type === "keep") return action;
+  if (action.type === "open" || action.type === "keep" || action.type === "openTrash") return action;
+  if (action.type === "emptyTrash") return item.system === "trash" && item.full ? action : null;
   var live = {};
   (item.windows || []).forEach(function (w) { live[normal(w.id)] = true; });
   if (action.type === "focus") return live[normal(action.address)] ? action : null;
@@ -82,6 +93,19 @@ function liveAction(action, item) {
 // Whether the keyboard can land on a row.
 function selectable(row) {
   return !!row && row.kind !== "sep" && row.kind !== "header" && row.enabled !== false;
+}
+
+// What choosing `row` does, given whether it is the armed row (the one that has asked to be confirmed): { run, armed }. A row with a
+// `confirm` is armed by the first choice and runs on the next; any other chosen row runs. `run` is the action, or null.
+function pick(row, armed) {
+  if (!selectable(row) || !row.action) return { run: null, armed: false };
+  if (row.confirm && !armed) return { run: null, armed: true };
+  return { run: row.action, armed: false };
+}
+
+// The text a row shows: its confirm label while it is armed.
+function labelOf(row, armed) {
+  return armed && row.confirm ? row.confirm.label : row.label;
 }
 
 // The next row to select going `dir` (1 down, -1 up) from `from` (-1: none yet), wrapping; -1 when no row can be selected.
@@ -117,5 +141,5 @@ function submenuSide(position, panelX, panelW, w, screenW, margin) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { MAX_LABEL: MAX_LABEL, windowSet: windowSet, liveAction: liveAction, rows: rows, selectable: selectable, step: step, place: place, submenuSide: submenuSide };
+  module.exports = { MAX_LABEL: MAX_LABEL, windowSet: windowSet, liveAction: liveAction, rows: rows, selectable: selectable, pick: pick, labelOf: labelOf, step: step, place: place, submenuSide: submenuSide };
 }

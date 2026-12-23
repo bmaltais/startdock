@@ -50,7 +50,7 @@ Item {
   }
 
   DockTile {
-    visible: slot.present && !slot.isDragged && !!slot.item && slot.item.kind === "app"
+    visible: slot.present && !slot.isDragged && !!slot.item && (slot.item.kind === "app" || slot.item.kind === "system")
     x: slot.center - slot.dock.size / 2
     y: slot.surface.tileTop
     size: slot.dock.size
@@ -59,6 +59,8 @@ Item {
     magnification: slot.at >= 0 ? (slot.surface.lay.scales[slot.at] ?? 1) : 1
     iconSource: slot.item ? slot.dock.iconFor(slot.item) : ""
     letter: slot.item && slot.item.letter ? slot.item.letter : ""
+    system: slot.item && slot.item.kind === "system" ? slot.item.system : ""
+    full: !!slot.item && !!slot.item.full
     bouncing: !!slot.dock.bounces[slot.key]
     letterTop: slot.dock.paint(slot.dock.tk.letterTop)
     letterBottom: slot.dock.paint(slot.dock.tk.letterBottom)

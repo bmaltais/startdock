@@ -1,4 +1,4 @@
-// The tiles of the dock: pins, running apps and recents from DockModel.js (docs/SPEC.md "Tiles"), refreshed whenever Hyprland's windows, the
+// The tiles of the dock: the Apps tile, pins, running apps, recents and the Trash tile from DockModel.js (docs/SPEC.md "Tiles"), refreshed whenever Hyprland's windows, the
 // desktop entries, the settings or the recents change. One of them serves every dock on every screen.
 pragma ComponentBehavior: Bound
 import QtQuick
@@ -13,6 +13,8 @@ Item {
   // The settings (DockConfig.effectiveView) and the recents, from the owner.
   property var view: DockConfig.effectiveView(null)
   property var recents: []
+  // Whether the trash has something in it (DockTrash.qml reads it), for the Trash tile's picture.
+  property bool trashFull: false
 
   property var model: DockModel.newState()
   property var items: []
@@ -33,6 +35,7 @@ Item {
   function isHidden(window) { return DockModel.isHidden(window, tiles.shown) }
 
   onViewChanged: tiles.refresh()
+  onTrashFullChanged: tiles.refresh()
 
   function refresh() {
     var shown = {}
@@ -51,6 +54,8 @@ Item {
       shown: shown,
       recentsOn: tiles.view.recents,
       recents: tiles.recents,
+      appsOn: tiles.view.apps,
+      trash: tiles.view.trash ? { full: tiles.trashFull } : null,
     })
     var covers = []
     var toplevels = Hyprland.toplevels ? Hyprland.toplevels.values : []

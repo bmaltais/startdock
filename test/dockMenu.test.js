@@ -129,3 +129,46 @@ test("windowSet changes when a window opens or closes, not with its title or the
   assert.notEqual(Menu.windowSet(a), Menu.windowSet(tile({ windows: [win("0x1", "A", 1)] })));
   assert.equal(Menu.windowSet(null), "");
 });
+
+const trash = (full) => ({ kind: "system", system: "trash", key: "system:trash", label: "Trash", full, windows: [], appId: null });
+
+test("the Trash's menu is Open and Empty Trash; Empty Trash is dimmed while the trash is empty", () => {
+  const full = Menu.rows(trash(true), never);
+  assert.deepEqual(labels(full), ["Open", "Empty Trash"]);
+  assert.deepEqual(full.map((r) => r.action.type), ["openTrash", "emptyTrash"]);
+  assert.deepEqual(full.map((r) => r.enabled), [true, true]);
+  const empty = Menu.rows(trash(false), never);
+  assert.deepEqual(empty.map((r) => r.enabled), [true, false]);
+  assert.equal(Menu.selectable(empty[1]), false);
+  assert.deepEqual(Menu.step(empty, -1, 1), 0);
+  assert.deepEqual(Menu.step(empty, 0, 1), 0);
+});
+
+test("the Apps tile has no menu", () => {
+  assert.deepEqual(Menu.rows({ kind: "system", system: "apps", windows: [] }, never), []);
+});
+
+test("Empty Trash asks twice: the first choice arms the row and shows the confirm label, the second runs it", () => {
+  const row = Menu.rows(trash(true), never)[1];
+  assert.equal(Menu.labelOf(row, false), "Empty Trash");
+  assert.equal(Menu.labelOf(row, true), "Confirm Empty");
+  assert.deepEqual(Menu.pick(row, false), { run: null, armed: true });
+  assert.deepEqual(Menu.pick(row, true), { run: { type: "emptyTrash" }, armed: false });
+});
+
+test("a row without a confirm runs at once; a dimmed row never runs, armed or not", () => {
+  const rows = Menu.rows(trash(false), never);
+  assert.deepEqual(Menu.pick(rows[0], false), { run: { type: "openTrash" }, armed: false });
+  assert.deepEqual(Menu.pick(rows[1], false), { run: null, armed: false });
+  assert.deepEqual(Menu.pick(rows[1], true), { run: null, armed: false });
+  assert.deepEqual(Menu.pick({ kind: "sep" }, false), { run: null, armed: false });
+  assert.equal(Menu.labelOf(rows[0], true), "Open");
+});
+
+test("the Trash's actions are cut down to the tile as it is now: no emptying once it is empty, nothing once it is gone", () => {
+  assert.deepEqual(Menu.liveAction({ type: "openTrash" }, trash(false)), { type: "openTrash" });
+  assert.deepEqual(Menu.liveAction({ type: "emptyTrash" }, trash(true)), { type: "emptyTrash" });
+  assert.equal(Menu.liveAction({ type: "emptyTrash" }, trash(false)), null);
+  assert.equal(Menu.liveAction({ type: "emptyTrash" }, null), null);
+  assert.equal(Menu.liveAction({ type: "emptyTrash" }, { kind: "app", windows: [], full: true }), null);
+});

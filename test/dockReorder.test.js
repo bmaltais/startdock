@@ -125,3 +125,30 @@ test("a right press opens the menu only when no left press or drag is on", () =>
   assert.equal(R.menuAllowed(2, false), false);
   assert.equal(R.menuAllowed(-1, true), false);
 });
+
+const sys = (kind, extra) => ({ kind: "system", system: kind, key: "system:" + kind, label: kind, section: kind, windows: [], pinned: false, ...extra });
+// apps | a b | d | trash: the launcher and the Trash are not part of any drag
+const framed = () => M.compose({ apps: [sys("apps")], pinned: [app("a", "pinned"), app("b", "pinned")], running: [app("d", "running")], recent: [], trash: [sys("trash")] });
+const names = (list) => list.map((t) => (t.kind === "sep" ? "-" : t.kind === "system" ? t.system : t.appId));
+
+test("the Apps tile leads the pinned tiles with no line, the Trash follows the rest behind one", () => {
+  assert.deepEqual(names(framed()), ["apps", "a", "b", "-", "d", "-", "trash"]);
+});
+
+test("a drag cannot pick up the Apps or the Trash tile, and the preview keeps them where they are", () => {
+  const list = framed();
+  assert.equal(R.dragged(list, "system:trash"), null);
+  assert.equal(R.dragged(list, "system:apps"), null);
+  const x = centerOf(list, "app:a") + 1;
+  const where = R.plan(list, slots(list), "app:d", x);
+  assert.deepEqual(where, { section: "pinned", index: 1 });
+  assert.deepEqual(names(R.preview(list, "app:d", where, false)), ["apps", "a", "d", "b", "-", "trash"]);
+  assert.deepEqual(names(R.preview(list, "app:a", { section: "pinned", index: 1 }, true)), ["apps", "b", "-", "d", "-", "trash"]);
+});
+
+test("a tile dropped left of the pinned divider, past the Apps tile, goes first among the pinned; reordering ignores the system tiles", () => {
+  const list = framed();
+  assert.deepEqual(R.plan(list, slots(list), "app:d", 0), { section: "pinned", index: 0 });
+  assert.deepEqual(R.outcome(list, "app:b", { section: "pinned", index: 0 }, false), { action: "reorderPins", ids: ["b", "a"] });
+  assert.deepEqual(R.outcome(list, "app:d", { section: "pinned", index: 2 }, false), { action: "pin", ids: ["a", "b", "d"] });
+});

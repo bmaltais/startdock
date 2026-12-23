@@ -26,7 +26,7 @@ function layout(input) {
     var box = onScreen({ x: input.lay.centers[i] - side / 2, y: input.tileTop + input.size - side, width: side, height: side });
     tiles.push({
       key: item.key, label: item.label, section: item.section, running: item.running, dimmed: item.dimmed, bouncing: !!input.bounces[item.key],
-      x: box.x, y: box.y, width: box.width, height: box.height, scale: scale,
+      system: item.system || "", full: !!item.full, x: box.x, y: box.y, width: box.width, height: box.height, scale: scale,
     });
   }
   return { position: pos, screen: input.screen, look: input.look, engage: input.engage, shelf: onScreen(input.shelf), tiles: tiles, separators: seps,

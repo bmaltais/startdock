@@ -49,7 +49,12 @@ The goal is the real Dock, not a lookalike: [docs/FIDELITY.md](docs/FIDELITY.md)
 - **Several screens** (`displays`): `follow` (the default, as macOS) is one dock on the main display, which slides over to the screen whose edge (the bottom, or the side the dock is on) the pointer rests on; a left or right dock stays on an outer edge (the seam between two screens never hosts it, as macOS keeps it on the leftmost or rightmost display); `all` is a dock on every screen. Screens can be plugged in and out while it runs.
 - **Auto-hide** (`autohide`, off by default): the dock slides away when the pointer has left it and comes back when the pointer touches the edge of the screen it stands on; a menu or a drag keeps it, a fullscreen window hides it. The delays and the slide are estimates (see [docs/FIDELITY.md](docs/FIDELITY.md)).
 
-Not yet: the app grid, the Trash and the omalook `dock` extra (slice 3). What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
+- **Apps and Trash** (`apps`, `trash`, both on by default): an Apps tile first (a click opens Omarchy's menu, where typing finds any app) and a Trash tile last, behind a separator, empty or full as the XDG trash is; click opens the trash in the file manager, right click: `Open` and `Empty Trash` (it asks once more before it erases). Neither can be dragged. Turn one off with `startdock-set apps off` or `trash off`.
+
+![Apps and a full Trash](docs/screenshots/system-dark-full.png)
+![The Trash menu asking to confirm Empty Trash](docs/screenshots/system-menu-confirm.png)
+
+Not yet: an app grid of its own (Apps opens Omarchy's menu), folders and files next to the Trash, and the omalook `dock` extra (slice 3). What the menu leaves out (Open at Login, Show in Finder, Show All Windows) and why is in [docs/FIDELITY.md](docs/FIDELITY.md).
 
 ## Install
 
@@ -72,11 +77,11 @@ For development: `git clone --recurse-submodules`, then link the checkout into `
 In this plugin's entry of `~/.config/omarchy/shell.json` (read live):
 
 ```json
-{ "id": "io.github.bmaltais.startdock", "size": 36, "magnify": 54, "bounce": true, "indicators": true, "recents": true, "colorScheme": "theme", "displays": "follow", "position": "bottom", "autohide": false,
+{ "id": "io.github.bmaltais.startdock", "size": 36, "magnify": 54, "bounce": true, "indicators": true, "recents": true, "apps": true, "trash": true, "colorScheme": "theme", "displays": "follow", "position": "bottom", "autohide": false,
   "pins": ["com.mitchellh.ghostty", "chromium", "org.gnome.Nautilus"] }
 ```
 
-`magnify` is the biggest tile in px (0 is off). `colorScheme` is `theme`, `dark` or `light`. `displays` is `follow` or `all`. `position` is `bottom`, `left` or `right`. Without `pins` it pins the first installed terminal, browser and file manager. Dragging and `Keep in Dock` write `pins` (the shell saves it, only this plugin's entry changes); the recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`. Every value is checked; a bad one falls back to its default.
+`magnify` is the biggest tile in px (0 is off). `apps` and `trash` turn the Apps and Trash tiles on or off. `colorScheme` is `theme`, `dark` or `light`. `displays` is `follow` or `all`. `position` is `bottom`, `left` or `right`. Without `pins` it pins the first installed terminal, browser and file manager. Dragging and `Keep in Dock` write `pins` (the shell saves it, only this plugin's entry changes); the recent apps are kept in `~/.local/state/omarchy/startdock/recents.json`. Every value is checked; a bad one falls back to its default.
 
 To change them without editing the file, run `bin/startdock-set` (it checks each value, edits only this plugin's entry in one atomic write, and asks the shell to reload):
 

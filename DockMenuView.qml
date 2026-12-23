@@ -22,12 +22,17 @@ Item {
   property int current: -1
   property int subCurrent: -1
   property bool subOpen: false
+  // The row of the panel that has asked to be confirmed (-1: none): a row with a `confirm` (Empty Trash) turns into it on the first choice and
+  // runs on the second. Moving to another row takes it back.
+  property int armed: -1
 
   readonly property var cfg: DockStyle.MENU
   readonly property var submenuRows: menu.subOpen && menu.rows[menu.current] ? menu.rows[menu.current].children || [] : []
 
   signal chosen(var action)
   signal dismissed()
+
+  onCurrentChanged: if (menu.armed !== menu.current) menu.armed = -1
 
   visible: menu.shown
 
@@ -40,6 +45,7 @@ Item {
     menu.subOpen = false
     menu.subCurrent = -1
     menu.current = -1
+    menu.armed = -1
     menu.shown = true
     focusKeeper.forceActiveFocus()
   }
@@ -51,11 +57,16 @@ Item {
     menu.dismissed()
   }
 
-  function choose(row) {
-    if (!row || !DockMenu.selectable(row) || !row.action) return
-    var action = row.action
+  // Choose `row`, the row `index` of the main panel (`main`) or of the submenu. One that asks to be confirmed is armed and the menu stays open.
+  function choose(row, index, main) {
+    var step = DockMenu.pick(row, main && menu.armed === index)
+    if (step.armed) {
+      menu.armed = index
+      return
+    }
+    if (!step.run) return
     menu.close()
-    menu.chosen(action)
+    menu.chosen(step.run)
   }
 
   function move(dir) {
@@ -65,11 +76,11 @@ Item {
 
   function activate() {
     if (menu.subOpen) {
-      menu.choose(menu.submenuRows[menu.subCurrent])
+      menu.choose(menu.submenuRows[menu.subCurrent], menu.subCurrent, false)
     } else if (menu.rows[menu.current] && menu.rows[menu.current].kind === "submenu") {
       menu.openSub(true)
     } else {
-      menu.choose(menu.rows[menu.current])
+      menu.choose(menu.rows[menu.current], menu.current, true)
     }
   }
 
@@ -122,8 +133,9 @@ Item {
     id: panel
     property var list: []
     property int selected: -1
-    // Whether this panel's rows are the ones the keyboard is on.
+    // Whether this panel's rows are the ones the keyboard is on, and the row that has asked to be confirmed (-1: none).
     property bool live: true
+    property int armed: -1
     signal hovered(int index)
     signal picked(int index)
 
@@ -180,6 +192,7 @@ Item {
           required property int index
           readonly property bool isSep: row.modelData.kind === "sep"
           readonly property bool on: panel.live && panel.selected === row.index && DockMenu.selectable(row.modelData)
+          readonly property bool asking: panel.armed === row.index
           width: column.width
           height: row.isSep ? menu.cfg.sepHeight : menu.cfg.rowHeight
           implicitWidth: label.implicitWidth + menu.cfg.rowInset + menu.cfg.textInset * 2 + menu.cfg.markWidth + (row.modelData.kind === "submenu" ? 18 : 0)
@@ -200,7 +213,7 @@ Item {
             width: parent.width - (menu.cfg.rowInset - menu.cfg.inset) * 2
             height: menu.cfg.rowHeight
             radius: menu.cfg.rowRadius
-            color: row.on ? menu.accent : "transparent"
+            color: row.asking ? menu.paint(menu.tokens.menuDanger) : row.on ? menu.accent : "transparent"
           }
 
           Text {
@@ -220,10 +233,10 @@ Item {
             x: menu.cfg.textInset + menu.cfg.markWidth - 2
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
-            text: row.modelData.label ?? ""
+            text: DockMenu.labelOf(row.modelData, row.asking) ?? ""
             elide: Text.ElideRight
             width: Math.min(implicitWidth, row.width - x - menu.cfg.textInset)
-            color: row.on ? menu.paint(menu.tokens.menuOnAccent)
+            color: row.on || row.asking ? menu.paint(menu.tokens.menuOnAccent)
               : row.modelData.enabled === false ? menu.paint(menu.tokens.menuTextDim) : menu.paint(menu.tokens.menuText)
             font.pixelSize: menu.cfg.fontPx
             font.weight: row.modelData.kind === "header" ? Font.Bold : Font.Normal
@@ -256,6 +269,7 @@ Item {
     id: main
     list: menu.rows
     selected: menu.current
+    armed: menu.armed
     visible: menu.shown
     readonly property var at: DockMenu.place(menu.position, menu.tile, main.width, main.height, { width: menu.width, height: menu.height }, menu.cfg.margin, menu.cfg.gap)
     x: main.at.x
@@ -267,7 +281,7 @@ Item {
     }
     onPicked: function (index) {
       if (menu.rows[index] && menu.rows[index].kind === "submenu") menu.openSub(false)
-      else menu.choose(menu.rows[index])
+      else menu.choose(menu.rows[index], index, true)
     }
   }
 
@@ -282,7 +296,7 @@ Item {
       sub.side === "right" ? main.x + main.width - menu.cfg.submenuOverlap : main.x - sub.width + menu.cfg.submenuOverlap))
     y: main.y + menu.cfg.inset + menu.rowTop(menu.current) - menu.cfg.inset
     onHovered: function (index) { menu.subCurrent = index }
-    onPicked: function (index) { menu.choose(menu.submenuRows[index]) }
+    onPicked: function (index) { menu.choose(menu.submenuRows[index], index, false) }
   }
 
   // The top of a row of the panel, from the panel's first row.

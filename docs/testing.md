@@ -7,6 +7,7 @@
 | see the plugin run, hover it, click it | `scripts/dev` | no: a nested desktop out of reach of your mouse and keyboard, with a home of its own (starting and ending it moves the real cursor once, the devkit's `dev --help` says why) |
 | check it loads quietly in each look | `npm run smoke` | no |
 | retake the README's screenshots | `scripts/screenshots.sh`, `scripts/screenshots-screens.sh` for auto-hide and two screens, `scripts/screenshots-sides.sh` for the left and right positions (size 36 and 64, dark and light) | no |
+| retake the Apps and Trash pictures (the session's own trash is filled and emptied; the menu is only opened, never chosen) | `scripts/screenshots-system.sh` | no |
 | check the dock beside a bar (the session has Omarchy's, on top): surfaces, centring, the side strip and the bar's rows | `scripts/bar-check.sh` | no: the session only |
 | try several screens, hot-plug, auto-hide | `scripts/multiscreen.sh check` (or `up`, then `scripts/multiscreen.sh at X Y`, `plug`, `unplug NAME`, `gshot FILE`, `layout`) | no: a headless sway of its own |
 | try it on your own shell | link the checkout into `~/.config/omarchy/plugins/`, `scripts/reload` | yes: restarts your shell |
@@ -56,3 +57,7 @@ The test session's Hyprland has one screen. Two ways to get more:
 ## Positions
 
 `position` left and right are checked three ways: node tests (`test/dockPosition.test.js`: the frame's mapping, the input region and the edge strip for the three positions; `dockScreens`, `dockMenu`, `dockReport`), the sway harness (`scripts/multiscreen.sh check`, above) and screenshots in the Hyprland session (`scripts/screenshots-sides.sh`; look at them). Two things learned: the real Hyprland session's top bar pushes a surface that is not `ExclusionMode.Ignore` below it (the dock was then off the screen's middle, and the report's pixels were off by the bar's height: the session shows it, the harness has no bar); and a pointer pushed against the left edge is at exactly x = 0, which a turned item maps onto its far boundary, so `DockHit.qml`'s `MouseArea` reaches one px further (the harness catches it: `auto-hide: a right click on the edge column`).
+
+## Apps and Trash
+
+In the session the trash is the session's own (`$XDG_DATA_HOME/Trash/files` under its home): `touch` a file there and the Trash tile is full within 5 s. **Do not choose `Empty Trash` or click the Trash tile in the session**, and do not run `gio trash --empty` or `gio open trash:///` anywhere as a test: `gio` talks to the user's D-Bus session, whose GVfs trash daemon covers the real home trash and every mounted drive's `.Trash-UID` whatever `XDG_DATA_HOME` the caller has, so the command empties the real trashes, and `gio open` starts the real file manager on the real screen. The argv of both are checked by `test/dockSystem.test.js`; the menu's confirm step (arming the row, then Escape) is safe to drive. A click on the Apps tile opens Omarchy's menu in the session's own shell (`omarchy-shell` follows `WAYLAND_DISPLAY`), so it is safe.

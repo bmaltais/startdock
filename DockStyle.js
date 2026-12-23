@@ -35,6 +35,29 @@ var GEOM = {
   chipGap: 0.16,      // the caret's tip above the shelf's top (or the magnified tile's top, when that is higher)
 };
 
+// The Apps and the Trash tiles are drawn, in the real Dock's look (docs/FIDELITY.md "Apps and Trash": colours and proportions read off the
+// macOS 26 captures by eye, so estimates), the same in both looks. Lengths are ratios of the tile size T, colours [r, g, b, a].
+var GLYPH = {
+  // Apps: a white squircle, a grey search pill on top, a 3 x 2 grid of small rounded squares.
+  appsTop: [255, 255, 255, 1],
+  appsBottom: [224, 227, 234, 1],
+  appsEdge: [255, 255, 255, 0.7],
+  pill: [190, 193, 202, 1],
+  pillGlass: [132, 136, 146, 1],
+  pillX: 0.16, pillY: 0.19, pillHeight: 0.17,
+  cell: 0.15, cellGap: 0.08, cellRadius: 0.045, gridY: 0.45,
+  cells: [[247, 160, 84, 1], [242, 92, 172, 1], [64, 204, 156, 1], [192, 142, 250, 1], [112, 186, 250, 1], [160, 162, 168, 1]],
+  // Trash: a translucent frosted bin, wider at the top, with a rim; what is in it shows over the rim.
+  binTop: [255, 255, 255, 0.82],
+  binBottom: [232, 235, 240, 0.52],
+  binEdge: [255, 255, 255, 0.95],
+  binInside: [92, 98, 110, 0.55],
+  binShade: [150, 156, 168, 0.28],
+  binLeftTop: 0.11, binRightTop: 0.89, binLeftBottom: 0.19, binRightBottom: 0.81, binTopY: 0.26, binBottomY: 0.95, binCorner: 0.08,
+  rimHeight: 0.10,
+  junk: [[10, 132, 255, 1], [255, 159, 10, 1], [255, 55, 95, 1], [48, 209, 88, 1]],
+};
+
 // Which icons sit on a plate (DockPlate.js). The icon is drawn into a `probe` x `probe` canvas; a cell is opaque from `level` (0..255) of alpha.
 // It conforms when its opaque box is square (to `squareTolerance`), has clear corners, spans at least `minSpan` of the tile and has at least `minIou` of
 // a rounded square's shape; a conforming icon is scaled up to fill the tile, at most `maxFit` times.
@@ -67,6 +90,7 @@ var DARK = {
   menuSep: [255, 255, 255, 0.14],
   menuShadow: [0, 0, 0, 0.5],
   menuOnAccent: [255, 255, 255, 1],
+  menuDanger: [255, 69, 58, 1],
   hint: [62, 64, 70, 0.62],
   hintText: [255, 255, 255, 1],
 };
@@ -96,6 +120,7 @@ var LIGHT = {
   menuSep: [0, 0, 0, 0.12],
   menuShadow: [0, 0, 0, 0.3],
   menuOnAccent: [255, 255, 255, 1],
+  menuDanger: [255, 69, 58, 1],
   hint: [255, 255, 255, 0.66],
   hintText: [28, 32, 31, 1],
 };
@@ -165,7 +190,7 @@ function glassRule() {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    GEOM: GEOM, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
+    GEOM: GEOM, GLYPH: GLYPH, PLATE: PLATE, DARK: DARK, LIGHT: LIGHT, MENU: MENU, DRAG: DRAG, luminance: luminance, lookFor: lookFor, tokens: tokens,
     NAMESPACE: NAMESPACE, EDGE_NAMESPACE: EDGE_NAMESPACE, GLASS_RULE_NAME: GLASS_RULE_NAME, MENU_GLASS_RULE_NAME: MENU_GLASS_RULE_NAME, BLUR_IGNORE_ALPHA: BLUR_IGNORE_ALPHA, glassRule: glassRule,
   };
 }

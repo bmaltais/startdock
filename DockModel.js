@@ -73,24 +73,36 @@ function isHidden(window, shownWorkspaces) {
   return window.workspaceId !== null && !shownWorkspaces[window.workspaceId];
 }
 
-// The sections laid out in a row: pinned, running (not pinned), recent (not running), each non-empty one after the first behind a
-// separator, as the real Dock draws its line only where both sides have something. `groups`: { pinned, running, recent } arrays of tiles.
+// The sections laid out in a row: apps (the launcher), pinned, running (not pinned), recent (not running), trash, each non-empty one after
+// the first behind a separator, as the real Dock draws its line only where both sides have something, except right after the launcher (and the Trash always has one).
+// `groups`: { apps, pinned, running, recent, trash } arrays of tiles.
 function compose(groups) {
   var items = [];
-  var names = ["pinned", "running", "recent"];
+  var names = ["apps", "pinned", "running", "recent", "trash"];
+  var before = "";
   for (var i = 0; i < names.length; i++) {
     var list = groups[names[i]] || [];
     if (list.length === 0) continue;
-    if (items.length > 0) items.push({ kind: "sep", key: "sep:" + names[i] });
+    if (items.length > 0 && (before !== "apps" || names[i] === "trash")) items.push({ kind: "sep", key: "sep:" + names[i] });
     for (var j = 0; j < list.length; j++) items.push(list[j]);
+    before = names[i];
   }
   return items;
+}
+
+// The Apps tile and the Trash tile (`full`: the trash has something in it).
+function systemTile(kind, full) {
+  var apps = kind === "apps";
+  return {
+    kind: "system", system: kind, key: "system:" + kind, label: apps ? "Apps" : "Trash", section: kind, full: !apps && !!full,
+    appId: null, pinnable: false, app: null, letter: "", windows: [], running: false, pinned: false, dimmed: false, active: false,
+  };
 }
 
 // The tiles. `windows`: the window records; `pins`: desktop ids in order; `resolveApp(window)` and `byId(id)` give an app (an object
 // with `id`) or null; `shown`: the ids of the workspaces a monitor is showing, as { id: true }; `opts`: { runOrder: tile keys in the
 // order the running apps are drawn (unknown keys follow, in the order they opened), recents: desktop ids, newest first, or null for
-// no recents section }.
+// no recents section, apps: draw the Apps tile, trash: null for no Trash tile, else { full } }.
 // A tile: { kind: "app", key, appId, app, letter, label, windows, running, pinned, section, dimmed, active }; a separator: { kind: "sep", key }.
 function buildItems(windows, pins, resolve, byId, shown, opts) {
   var options = opts || {};
@@ -126,7 +138,7 @@ function buildItems(windows, pins, resolve, byId, shown, opts) {
       active: wins.some(function (w) { return w.active; }),
     };
   }
-  var groups = { pinned: [], running: [], recent: [] };
+  var groups = { apps: [], pinned: [], running: [], recent: [], trash: [] };
   for (var p = 0; p < pins.length; p++) {
     var pinApp = byId(pins[p]);
     if (!pinApp) continue;
@@ -157,6 +169,8 @@ function buildItems(windows, pins, resolve, byId, shown, opts) {
     placed[recentKey] = true;
     groups.recent.push(tile(recentKey, recentApp, [], "recent", recentApp.name));
   }
+  if (options.apps) groups.apps.push(systemTile("apps"));
+  if (options.trash) groups.trash.push(systemTile("trash", options.trash.full));
   return compose(groups);
 }
 
@@ -173,7 +187,8 @@ function clickAction(item) {
   return { type: "focus", address: recent[0].id };
 }
 
-// One refresh. `input`: { toplevels, now, pins, lookup, apps, byId, shown, classWaitMs?, recents?, recentsOn? }. Returns
+// One refresh. `input`: { toplevels, now, pins, lookup, apps, byId, shown, classWaitMs?, recents?, recentsOn?, appsOn?, trash? } (`trash`: null, or
+// { full } for the Trash tile). Returns
 // { state, items, held, changed, recents, recentsChanged }: `held` says a window with no class is being kept off the dock, so the caller
 // refreshes again once classWaitMs has passed; `recents` is the recents list after this refresh (an app first seen running is noted, one
 // pinned or no longer installed is dropped), `recentsChanged` says to save it.
@@ -226,7 +241,7 @@ function refresh(state, input) {
     state = Object.assign({}, state, { running: running });
   }
   var items = buildItems(windows, input.pins, resolve, input.byId, input.shown || {},
-    { runOrder: state.runOrder, recents: input.recentsOn ? recents : null });
+    { runOrder: state.runOrder, recents: input.recentsOn ? recents : null, apps: !!input.appsOn, trash: input.trash || null });
   var runOrder = [];
   for (var n = 0; n < items.length; n++) if (items[n].kind === "app" && items[n].section === "running") runOrder.push(items[n].key);
   var signature = JSON.stringify(items, function (key, value) {
